@@ -1,5 +1,27 @@
-import { defineConfig, loadEnv } from 'vite';
+import { defineConfig, loadEnv, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
+
+/** En desarrollo, a /api lo atienden las mismas funciones que corren en Vercel. */
+const api = (env: Record<string, string>): Plugin => ({
+  name: 'api',
+  configureServer(server) {
+    Object.assign(process.env, env);
+    server.middlewares.use(async (req, res, next) => {
+      const name = /^\/api\/([a-z]+)$/.exec(req.url ?? '')?.[1];
+      if (!name || req.method !== 'POST') return next();
+      try {
+        const { POST } = await server.ssrLoadModule(`/api/${name}.js`);
+        const body = Buffer.concat(await req.toArray());
+        const answer: Response = await POST(new Request(`http://${req.headers.host}${req.url}`, { method: 'POST', headers: req.headers as HeadersInit, body }));
+        res.writeHead(answer.status, Object.fromEntries(answer.headers));
+        for await (const part of answer.body as any) res.write(part);
+        res.end();
+      } catch (e) {
+        next(e);
+      }
+    });
+  },
+});
 
 // https://vitejs.dev/config/
 export default defineConfig(({ mode }) => {
@@ -7,11 +29,6 @@ export default defineConfig(({ mode }) => {
   // Set the third parameter to '' to load all env regardless of the `VITE_` prefix.
   const env = loadEnv(mode, (process as any).cwd(), '');
   return {
-    plugins: [react()],
-    define: {
-      // This ensures the process.env object is available in the client build
-      // specifically for the API_KEY usage.
-      'process.env.API_KEY': JSON.stringify(env.API_KEY || env.VITE_API_KEY || process.env.API_KEY || process.env.VITE_API_KEY || "")
-    }
+    plugins: [react(), api(env)]
   };
 });
