@@ -67,11 +67,10 @@ async function* answer(system, turns) {
     }
   }
   const parts = await gemini.models.generateContentStream({
-    model: "gemini-3-pro-preview",
+    model: "gemini-3.1-pro-preview",
     contents: turns.map((t) => ({ role: t.role, parts: [{ text: t.text }] })),
     config: {
       systemInstruction: system,
-      thinkingConfig: { thinkingBudget: 32768 },
       tools: [{ googleSearch: {} }],
     },
   });
