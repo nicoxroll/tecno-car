@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   ShoppingBag,
   Filter,
@@ -10,10 +10,102 @@ import {
   ChevronDown,
 } from "lucide-react";
 import { useCart } from "../context/CartContext";
+import { parse, Site, useSite } from "../services/site";
 import { Product } from "../types";
-import { loadProducts } from "../utils/dataLoader";
-import { supabase } from "../services/supabase";
 import { ImageWithLoader } from "./ui/ImageWithLoader";
+
+const THIS_YEAR = String(new Date().getFullYear());
+
+const SECTIONS = [
+  {
+    id: "tech",
+    title: "Catálogo",
+    subtitle: "Equipamiento Premium Seleccionado",
+    image: "https://images.pexels.com/photos/100650/pexels-photo-100650.jpeg?auto=compress&cs=tinysrgb&w=1600",
+    year: THIS_YEAR,
+    categories: ["Todos", "Audio", "Cierre Centralizado", "Levantacristales", "Lámparas", "Cámaras", "Sensores"],
+    recommendedTags: ["hotsale"]
+  },
+  {
+    id: "mobile",
+    title: "Celulares",
+    subtitle: "Equipos y Accesorios",
+    image: "https://images.pexels.com/photos/11297769/pexels-photo-11297769.jpeg",
+    year: THIS_YEAR,
+    categories: ["Todos", "Celulares", "Cargador", "Fundas"],
+    recommendedTags: ["new"]
+  },
+  {
+    id: "clothes",
+    title: "Indumentaria",
+    subtitle: "Tendencias de temporada",
+    image: "https://images.pexels.com/photos/4903412/pexels-photo-4903412.jpeg",
+    year: THIS_YEAR,
+    categories: ["Todos", "Remeras", "Buzos", "Pantalones Cortos", "Pantalones Largos"],
+    recommendedTags: ["hotsale"]
+  }
+];
+
+/** Las secciones que armó el panel. Si no hay, las de acá, con los textos sueltos que guardaba antes. */
+const sectionsFrom = (config: Site["config"]): any[] => {
+  const saved = parse<any[]>(config.catalog_sections, []);
+  if (saved.length > 0) return saved;
+  const [first, ...rest] = SECTIONS;
+  const categories = parse<string[]>(config.catalog_filters, []);
+  return [
+    {
+      ...first,
+      image: config.catalog_hero_image || first.image,
+      title: config.catalog_hero_title || first.title,
+      subtitle: config.catalog_hero_subtitle || first.subtitle,
+      year: config.catalog_year || first.year,
+      categories: categories.length > 0 ? categories : first.categories,
+    },
+    ...rest,
+  ];
+};
+
+const unique = (values: (string | undefined)[]) =>
+  Array.from(new Set(values)).filter(Boolean) as string[];
+
+/** Un grupo de opciones del filtro. Sin nada para elegir, no aparece. */
+const FilterList: React.FC<{
+  title: string;
+  options: string[];
+  selected: string;
+  onSelect: (option: string) => void;
+  open: boolean;
+  onToggle: () => void;
+}> = ({ title, options, selected, onSelect, open, onToggle }) =>
+  options.length < 2 ? null : (
+    <div>
+      <button
+        type="button"
+        onClick={onToggle}
+        className="w-full text-white text-xs font-bold uppercase tracking-widest mb-6 flex justify-between items-center"
+      >
+        <span>{title}</span>
+        {open ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+      </button>
+      {open && (
+        <div className="space-y-1 mt-2 max-h-64 overflow-y-auto custom-scrollbar pr-2">
+          {options.map((option) => (
+            <button
+              key={option}
+              onClick={() => onSelect(option)}
+              className={`block w-full text-left text-xs py-2 px-2 transition-all duration-200 border-l-2 ${
+                selected === option
+                  ? "border-white text-white pl-4 font-medium"
+                  : "border-transparent text-zinc-500 hover:text-zinc-300 pl-2"
+              }`}
+            >
+              {option}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
 
 interface CatalogProps {
   onProductSelect: (product: Product) => void;
@@ -39,40 +131,10 @@ const Catalog: React.FC<CatalogProps> = ({ onProductSelect }) => {
   };
   const [isFiltersOpen, setIsFiltersOpen] = useState(true);
   const [scrollY, setScrollY] = useState(0);
-  const [products, setProducts] = useState<Product[]>([]);
-  const [loading, setLoading] = useState(true);
-  
-  // Sections configuration
-  const [sections, setSections] = useState<any[]>([
-    {
-      id: "tech",
-      title: "Catálogo",
-      subtitle: "Equipamiento Premium Seleccionado",
-      image: "https://images.pexels.com/photos/100650/pexels-photo-100650.jpeg?auto=compress&cs=tinysrgb&w=1600",
-      year: "2024",
-      categories: ["Todos", "Audio", "Cierre Centralizado", "Levantacristales", "Lámparas", "Cámaras", "Sensores"],
-      recommendedTags: ["hotsale"]
-    },
-    {
-      id: "mobile",
-      title: "Celulares",
-      subtitle: "Equipos y Accesorios",
-      image: "https://images.pexels.com/photos/11297769/pexels-photo-11297769.jpeg",
-      year: "2024",
-      categories: ["Todos", "Celulares", "Cargador", "Fundas"],
-      recommendedTags: ["new"]
-    },
-    {
-      id: "clothes",
-      title: "Indumentaria",
-      subtitle: "Tendencias de temporada",
-      image: "https://images.pexels.com/photos/4903412/pexels-photo-4903412.jpeg",
-      year: "2024",
-      categories: ["Todos", "Remeras", "Buzos", "Pantalones Cortos", "Pantalones Largos"],
-      recommendedTags: ["hotsale"]
-    }
-  ]);
-  
+  const site = useSite();
+  const products = site?.products ?? [];
+  const sections = useMemo(() => sectionsFrom(site?.config ?? {}), [site]);
+
   const [searchTags, setSearchTags] = useState<string[]>([]);
   const [tagInput, setTagInput] = useState("");
   const [searchTerm, setSearchTerm] = useState("");
@@ -82,83 +144,12 @@ const Catalog: React.FC<CatalogProps> = ({ onProductSelect }) => {
   const { addToCart } = useCart();
 
   useEffect(() => {
-    const fetchHeroAndConfig = async () => {
-      const { data } = await supabase
-        .from("site_config")
-        .select("key, value")
-        .in("key", [
-          "catalog_sections",
-          // Fallbacks for backwards compatibility:
-          "catalog_hero_image",
-          "catalog_hero_title",
-          "catalog_hero_subtitle",
-          "catalog_year",
-          "catalog_filters",
-        ]);
-
-      if (data) {
-        const configMap = data.reduce((acc: any, curr: any) => {
-          acc[curr.key] = curr.value;
-          return acc;
-        }, {});
-
-        // Prefer structured JSON from DB if available
-        if (configMap.catalog_sections) {
-          try {
-            const parsedSections = JSON.parse(configMap.catalog_sections);
-            if (Array.isArray(parsedSections) && parsedSections.length > 0) {
-              setSections(parsedSections);
-            }
-          } catch (e) {
-            console.error("Error parsing catalog_sections", e);
-          }
-        } else {
-          // Fallback to legacy structure for the first slide if sections aren't defined in DB
-          setSections(prevSections => {
-            const updated = [...prevSections];
-            if (configMap.catalog_hero_image) updated[0].image = configMap.catalog_hero_image;
-            if (configMap.catalog_hero_title) updated[0].title = configMap.catalog_hero_title;
-            if (configMap.catalog_hero_subtitle) updated[0].subtitle = configMap.catalog_hero_subtitle;
-            if (configMap.catalog_year) updated[0].year = configMap.catalog_year;
-            
-            if (configMap.catalog_filters) {
-              try {
-                const parsedCats = JSON.parse(configMap.catalog_filters);
-                updated[0].categories = ["Todos", ...parsedCats];
-              } catch (e) {}
-            }
-            
-            return updated;
-          });
-        }
-      }
-    };
-    fetchHeroAndConfig();
-  }, []);
-
-  useEffect(() => {
     const handleScroll = () => {
       setScrollY(window.scrollY);
     };
     window.addEventListener("scroll", handleScroll, { passive: true });
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
-
-  useEffect(() => {
-    const loadData = async () => {
-      try {
-        const productsData = await loadProducts();
-        setProducts(productsData);
-      } catch (error) {
-        console.error("Error loading products:", error);
-      } finally {
-        setLoading(false);
-      }
-    };
-    loadData();
-  }, []);
-
-  const [categories, setCategories] = useState<string[]>(["Todos"]);
 
   const handleTagInput = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === "Enter" || e.key === ",") {
@@ -190,53 +181,45 @@ const Catalog: React.FC<CatalogProps> = ({ onProductSelect }) => {
   };
 
   const currentSection = sections[activeSlide];
-  const configuredCategories = currentSection?.categories || [];
-  const currentCategories = ["Todos", ...configuredCategories.filter((c: string) => c !== "Todos")];
+  const configuredCategories: string[] = currentSection?.categories || [];
 
-  // Get unique brands from products for the current slide
-  const availableBrands = currentSection?.brands && currentSection.brands.length > 0 
-    ? ["Todas", ...currentSection.brands]
-    : ["Todas", ...Array.from(new Set(products
-    .filter(p => {
-      // Check if product fits in current section's categories
-      const isConfiguredCategory = configuredCategories.includes(p.category);
-      if (configuredCategories.length === 0) return true; 
-      return configuredCategories.includes(p.category);
-    })
-    .map(p => p.brand)
-    .filter(Boolean)
-  )).sort()] as string[];
+  // La primera sección muestra, además, lo que no es de ninguna otra.
+  const sectionProducts = products.filter(
+    (p) =>
+      configuredCategories.length === 0 ||
+      configuredCategories.includes(p.category) ||
+      (activeSlide === 0 &&
+        !sections.slice(1).some((s) => s.categories?.includes(p.category)))
+  );
 
-  const availableModels = ["Todos", ...Array.from(new Set(products
-    .filter(p => {
-      const isConfiguredCategory = configuredCategories.includes(p.category);
-      if (configuredCategories.length === 0) return true; 
-      return configuredCategories.includes(p.category);
-    })
-    .filter(p => selectedBrand === "Todas" || p.brand === selectedBrand)
-    .map(p => p.model)
-    .filter(Boolean)
-  )).sort()] as string[];
+  // Los filtros ofrecen sólo lo que hay: ninguno lleva a una lista vacía.
+  const currentCategories = [
+    "Todos",
+    ...unique([
+      ...configuredCategories,
+      ...sectionProducts.map((p) => p.category),
+    ]).filter((c) => sectionProducts.some((p) => p.category === c)),
+  ];
+  const availableBrands = [
+    "Todas",
+    ...(currentSection?.brands?.length > 0
+      ? currentSection.brands
+      : unique(sectionProducts.map((p) => p.brand)).sort()),
+  ];
+  const availableModels = [
+    "Todos",
+    ...unique(
+      sectionProducts
+        .filter((p) => selectedBrand === "Todas" || p.brand === selectedBrand)
+        .map((p) => p.model)
+    ).sort(),
+  ];
+  const hasTags = sectionProducts.some((p) => p.tags && p.tags.length > 0);
 
-  const filteredProducts = products.filter((p) => {
-    let belongsToSlide = false;
-    if (configuredCategories.length === 0) {
-        belongsToSlide = true;
-    } else {
-        belongsToSlide = configuredCategories.includes(p.category);
-        
-        // As a fallback edge case, if the slide is the first one (tech) and the product doesn't explicitly belong to mobile or clothes, 
-        // a pure dynamic approach should define ALL categories properly in DB.
-        // For backwards compatibility and the current logic requested:
-        if (!belongsToSlide && activeSlide === 0) {
-           const definedElsewhere = sections.slice(1).some(sec => sec.categories.includes(p.category));
-           if (!definedElsewhere) belongsToSlide = true;
-        }
-    }
-
+  const filteredProducts = sectionProducts.filter((p) => {
     const matchesCategory =
-      selectedCategory === "Todos" ? belongsToSlide : p.category === selectedCategory;
-      
+      selectedCategory === "Todos" || p.category === selectedCategory;
+
     // Matching brand (using p.model as brand placeholder if p.brand doesn't exist, adjust as needed)
     const pBrand = p.brand || p.model || "";
     const matchesBrand = selectedBrand === "Todas" || pBrand === selectedBrand;
@@ -253,7 +236,7 @@ const Catalog: React.FC<CatalogProps> = ({ onProductSelect }) => {
         p.tags?.some((pt) => pt.toLowerCase().includes(tag.toLowerCase()))
       );
 
-    return matchesCategory && matchesBrand && matchesModel && matchesPrice && matchesSearch && matchesTags && belongsToSlide;
+    return matchesCategory && matchesBrand && matchesModel && matchesPrice && matchesSearch && matchesTags;
   });
 
   // Calculate pagination
@@ -268,7 +251,7 @@ const Catalog: React.FC<CatalogProps> = ({ onProductSelect }) => {
     setCurrentPage(1);
   }, [selectedCategory, minPrice, maxPrice, searchTerm, searchTags, selectedBrand, selectedModel]);
 
-  if (loading) {
+  if (!site) {
     return (
       <div className="min-h-screen bg-black flex items-center justify-center">
         <div className="animate-spin h-12 w-12 border-t-2 border-b-2 border-white rounded-full"></div>
@@ -284,6 +267,7 @@ const Catalog: React.FC<CatalogProps> = ({ onProductSelect }) => {
         {/* Gray/Zinc Overlay */}
         <ImageWithLoader
           src={currentSection?.image}
+          crossOrigin="anonymous"
           alt={currentSection?.title}
           containerClassName="absolute inset-0 w-full h-full transition-opacity duration-500"
           className="w-full h-full object-cover transition-opacity duration-500"
@@ -349,6 +333,8 @@ const Catalog: React.FC<CatalogProps> = ({ onProductSelect }) => {
               <div className="relative mb-6">
                 <input
                   type="text"
+                  name="search"
+                  aria-label="Buscar productos"
                   placeholder="BUSCAR PRODUCTOS..."
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
@@ -360,158 +346,100 @@ const Catalog: React.FC<CatalogProps> = ({ onProductSelect }) => {
                 />
               </div>
 
-              {/* Categories */}
-              <div>
-                <button
-                  type="button"
-                  onClick={() => toggleFilter("categories")}
-                  className="w-full text-white text-xs font-bold uppercase tracking-widest mb-6 flex justify-between items-center"
-                >
-                  <span>Categorías</span>
-                  {expandedFilters.categories ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-                </button>
-                {expandedFilters.categories && (
-                  <div className="space-y-1 mt-2">
-                    {currentCategories.map((cat) => (
-                      <button
-                        key={cat}
-                        onClick={() => setSelectedCategory(cat)}
-                        className={`block w-full text-left text-xs py-2 px-2 transition-all duration-200 border-l-2 ${
-                          selectedCategory === cat
-                            ? "border-white text-white pl-4 font-medium"
-                            : "border-transparent text-zinc-500 hover:text-zinc-300 pl-2"
-                        }`}
-                      >
-                        {cat}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              {/* Brands */}
-              <div>
-                <button
-                  type="button"
-                  onClick={() => toggleFilter("brands")}
-                  className="w-full text-white text-xs font-bold uppercase tracking-widest mb-6 flex justify-between items-center"
-                >
-                  <span>Marcas</span>
-                  {expandedFilters.brands ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-                </button>
-                {expandedFilters.brands && (
-                  <div className="space-y-1 mt-2 max-h-48 overflow-y-auto custom-scrollbar pr-2">
-                    {availableBrands.map((brand) => (
-                      <button
-                        key={brand}
-                        onClick={() => setSelectedBrand(brand)}
-                        className={`block w-full text-left text-xs py-2 px-2 transition-all duration-200 border-l-2 ${
-                          selectedBrand === brand
-                            ? "border-white text-white pl-4 font-medium"
-                            : "border-transparent text-zinc-500 hover:text-zinc-300 pl-2"
-                        }`}
-                      >
-                        {brand}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              {/* Models */}
-              <div>
-                <button
-                  type="button"
-                  onClick={() => toggleFilter("models")}
-                  className="w-full text-white text-xs font-bold uppercase tracking-widest mb-6 flex justify-between items-center"
-                >
-                  <span>Modelos</span>
-                  {expandedFilters.models ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-                </button>
-                {expandedFilters.models && (
-                  <div className="space-y-1 mt-2 max-h-48 overflow-y-auto custom-scrollbar pr-2">
-                    {availableModels.map((model) => (
-                      <button
-                        key={model}
-                        onClick={() => setSelectedModel(model)}
-                        className={`block w-full text-left text-xs py-2 px-2 transition-all duration-200 border-l-2 ${
-                          selectedModel === model
-                            ? "border-white text-white pl-4 font-medium"
-                            : "border-transparent text-zinc-500 hover:text-zinc-300 pl-2"
-                        }`}
-                      >
-                        {model}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
+              <FilterList
+                title="Categorías"
+                options={currentCategories}
+                selected={selectedCategory}
+                onSelect={setSelectedCategory}
+                open={expandedFilters.categories}
+                onToggle={() => toggleFilter("categories")}
+              />
+              <FilterList
+                title="Marcas"
+                options={availableBrands}
+                selected={selectedBrand}
+                onSelect={setSelectedBrand}
+                open={expandedFilters.brands}
+                onToggle={() => toggleFilter("brands")}
+              />
+              <FilterList
+                title="Modelos"
+                options={availableModels}
+                selected={selectedModel}
+                onSelect={setSelectedModel}
+                open={expandedFilters.models}
+                onToggle={() => toggleFilter("models")}
+              />
 
               {/* Tags */}
-              <div>
-                <button
-                  type="button"
-                  onClick={() => toggleFilter("tags")}
-                  className="w-full text-white text-xs font-bold uppercase tracking-widest mb-6 flex justify-between items-center"
-                >
-                  <span>Etiquetas</span>
-                  {expandedFilters.tags ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-                </button>
-                {expandedFilters.tags && (
-                  <div className="mt-2">
-                    <div className="relative mb-3">
-                      <input
-                        type="text"
-                        placeholder="FILTRAR POR ETIQUETA..."
-                        value={tagInput}
-                        onChange={(e) => setTagInput(e.target.value)}
-                        onKeyDown={handleTagInput}
-                        className="w-full bg-black border-b border-zinc-800 text-white text-xs py-2 pl-2 focus:outline-none focus:border-white transition-colors"
-                      />
-                    </div>
-                    {searchTags.length > 0 && (
-                      <div className="flex flex-wrap gap-2 mb-4">
-                        {searchTags.map((tag) => (
-                          <span
-                            key={tag}
-                            className="bg-zinc-800 text-white text-[10px] px-2 py-1 flex items-center gap-1"
-                          >
-                            {tag}
-                            <button
-                              onClick={() => removeTag(tag)}
-                              className="hover:text-red-400"
-                            >
-                              <X size={10} />
-                            </button>
-                          </span>
-                        ))}
+              {hasTags && (
+                <div>
+                  <button
+                    type="button"
+                    onClick={() => toggleFilter("tags")}
+                    className="w-full text-white text-xs font-bold uppercase tracking-widest mb-6 flex justify-between items-center"
+                  >
+                    <span>Etiquetas</span>
+                    {expandedFilters.tags ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                  </button>
+                  {expandedFilters.tags && (
+                    <div className="mt-2">
+                      <div className="relative mb-3">
+                        <input
+                          type="text"
+                          name="tag"
+                          aria-label="Filtrar por etiqueta"
+                          placeholder="FILTRAR POR ETIQUETA..."
+                          value={tagInput}
+                          onChange={(e) => setTagInput(e.target.value)}
+                          onKeyDown={handleTagInput}
+                          className="w-full bg-black border-b border-zinc-800 text-white text-xs py-2 pl-2 focus:outline-none focus:border-white transition-colors"
+                        />
                       </div>
-                    )}
-                    
-                    {/* Recommended Tags */}
-                    {currentSection?.recommendedTags && currentSection.recommendedTags.length > 0 && (
-                      <div className="mt-4">
-                        <span className="text-[10px] text-zinc-500 uppercase tracking-widest mb-2 block">
-                          Sugeridas:
-                        </span>
-                        <div className="flex flex-wrap gap-2">
-                          {currentSection.recommendedTags.map((tag: string) => (
-                            <button
+                      {searchTags.length > 0 && (
+                        <div className="flex flex-wrap gap-2 mb-4">
+                          {searchTags.map((tag) => (
+                            <span
                               key={tag}
-                              onClick={() => {
-                                if (!searchTags.includes(tag)) setSearchTags([...searchTags, tag]);
-                              }}
-                              className="text-[10px] text-zinc-400 border border-zinc-800 hover:border-zinc-500 hover:text-white px-2 py-1 transition-colors"
+                              className="bg-zinc-800 text-white text-[10px] px-2 py-1 flex items-center gap-1"
                             >
-                              + {tag}
-                            </button>
+                              {tag}
+                              <button
+                                onClick={() => removeTag(tag)}
+                                className="hover:text-red-400"
+                              >
+                                <X size={10} />
+                              </button>
+                            </span>
                           ))}
                         </div>
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
+                      )}
+                      
+                      {/* Recommended Tags */}
+                      {currentSection?.recommendedTags && currentSection.recommendedTags.length > 0 && (
+                        <div className="mt-4">
+                          <span className="text-[10px] text-zinc-500 uppercase tracking-widest mb-2 block">
+                            Sugeridas:
+                          </span>
+                          <div className="flex flex-wrap gap-2">
+                            {currentSection.recommendedTags.map((tag: string) => (
+                              <button
+                                key={tag}
+                                onClick={() => {
+                                  if (!searchTags.includes(tag)) setSearchTags([...searchTags, tag]);
+                                }}
+                                className="text-[10px] text-zinc-400 border border-zinc-800 hover:border-zinc-500 hover:text-white px-2 py-1 transition-colors"
+                              >
+                                + {tag}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
 
               {/* Price Range */}
               <div>
@@ -527,10 +455,11 @@ const Catalog: React.FC<CatalogProps> = ({ onProductSelect }) => {
                   <div className="space-y-4 px-1 mt-2">
                     <div>
                       <div className="flex justify-between items-center mb-1">
-                        <label className="text-[10px] uppercase text-zinc-500 tracking-wider">
+                        <label htmlFor="price-min" className="text-[10px] uppercase text-zinc-500 tracking-wider">
                           Mínimo
                         </label>
                         <input
+                          id="price-min"
                           type="number"
                           min="0"
                           max={maxPrice}
@@ -544,6 +473,8 @@ const Catalog: React.FC<CatalogProps> = ({ onProductSelect }) => {
                       </div>
                       <input
                         type="range"
+                        name="price-min"
+                        aria-label="Precio mínimo"
                         min="0"
                         max="1000000"
                         step="10000"
@@ -557,10 +488,11 @@ const Catalog: React.FC<CatalogProps> = ({ onProductSelect }) => {
                     </div>
                     <div>
                       <div className="flex justify-between items-center mb-1">
-                        <label className="text-[10px] uppercase text-zinc-500 tracking-wider">
+                        <label htmlFor="price-max" className="text-[10px] uppercase text-zinc-500 tracking-wider">
                           Máximo
                         </label>
                         <input
+                          id="price-max"
                           type="number"
                           min={minPrice}
                           max="1000000"
@@ -574,6 +506,8 @@ const Catalog: React.FC<CatalogProps> = ({ onProductSelect }) => {
                       </div>
                       <input
                         type="range"
+                        name="price-max"
+                        aria-label="Precio máximo"
                         min="0"
                         max="1000000"
                         step="10000"
@@ -711,7 +645,14 @@ const Catalog: React.FC<CatalogProps> = ({ onProductSelect }) => {
                 </div>
               ))}
             </div>
-            {filteredProducts.length === 0 && (
+            {sectionProducts.length === 0 && (
+              <div className="py-24 text-center border border-zinc-900 border-dashed">
+                <p className="text-zinc-500 font-light">
+                  Todavía no hay productos en esta sección.
+                </p>
+              </div>
+            )}
+            {sectionProducts.length > 0 && filteredProducts.length === 0 && (
               <div className="py-24 text-center border border-zinc-900 border-dashed">
                 <p className="text-zinc-500 font-light mb-2">
                   No se encontraron productos con estos filtros.
@@ -722,6 +663,7 @@ const Catalog: React.FC<CatalogProps> = ({ onProductSelect }) => {
                     setMaxPrice(1000000);
                     setSelectedCategory("Todos");
                     setSelectedBrand("Todas");
+                    setSelectedModel("Todos");
                     setSearchTerm("");
                     setSearchTags([]);
                   }}

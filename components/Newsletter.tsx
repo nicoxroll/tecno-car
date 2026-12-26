@@ -1,20 +1,25 @@
 import React, { useState } from "react";
 import { Mail, ArrowRight } from "lucide-react";
+import { usePhone } from "../services/site";
 
 const Newsletter: React.FC = () => {
   const [email, setEmail] = useState("");
+  const { whatsapp } = usePhone();
 
   return (
     <section className="relative py-32 z-20 w-full">
-      {/* Background Image using standard bg-fixed for parallax */}
-      <div
-        className="absolute inset-0 z-0 bg-fixed bg-center bg-cover bg-no-repeat"
-        style={{
-          // Using a techy light streak / car motion shot
-          backgroundImage: `url('https://images.pexels.com/photos/2244746/pexels-photo-2244746.jpeg?auto=compress&cs=tinysrgb&w=1260&h=750&dpr=2')`,
-          filter: "brightness(0.3) grayscale(100%) contrast(120%)",
-        }}
-      ></div>
+      {/* La foto queda quieta y la sección la recorre. Con crossOrigin, Pexels no deja cookies. */}
+      <div className="absolute inset-0 z-0 [clip-path:inset(0)]">
+        <img
+          src="https://images.pexels.com/photos/2244746/pexels-photo-2244746.jpeg?auto=compress&cs=tinysrgb&w=1600"
+          alt=""
+          crossOrigin="anonymous"
+          className="fixed inset-0 w-full h-full object-cover"
+          style={{
+            filter: "brightness(0.3) grayscale(100%) contrast(120%)",
+          }}
+        />
+      </div>
 
       {/* Dark Overlay */}
       <div className="absolute inset-0 bg-black/60 z-10"></div>
@@ -36,10 +41,20 @@ const Newsletter: React.FC = () => {
 
         <form
           className="max-w-md mx-auto flex flex-col md:flex-row gap-0"
-          onSubmit={(e) => e.preventDefault()}
+          onSubmit={(e) => {
+            e.preventDefault();
+            window.open(
+              whatsapp(`Hola! Quiero recibir las novedades. Mi email es ${email}`),
+              "_blank"
+            );
+          }}
         >
           <input
             type="email"
+            name="email"
+            autoComplete="email"
+            aria-label="Tu email"
+            required
             placeholder="TU EMAIL"
             value={email}
             onChange={(e) => setEmail(e.target.value)}

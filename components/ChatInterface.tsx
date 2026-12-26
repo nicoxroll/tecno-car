@@ -2,6 +2,7 @@ import { CircularProgress } from "@mui/material";
 import { ArrowRight, ExternalLink, MessageCircle, X } from "lucide-react";
 import React, { useEffect, useRef, useState } from "react";
 import { streamChat } from "../services/geminiService";
+import { usePhone } from "../services/site";
 import { ChatMessage } from "../types";
 
 // Helper component to render Markdown-like text
@@ -74,6 +75,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
       text: "Bienvenido a Merlano. Soy tu asistente virtual. **¿En qué puedo ayudarte hoy?**",
     },
   ]);
+  const { whatsapp } = usePhone();
   const [input, setInput] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -140,8 +142,8 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
       },
     ]);
 
-    // Fallback logic: if AI is disabled, use static knowledge base
-    if (!enabled) {
+    // Sin asistente, o si nadie puede contestar: los servicios del taller y el WhatsApp.
+    const answerWithoutAI = () => {
       // First message: services list
       const firstMessage = `El taller se especializa en brindar soluciones integrales para todo tipo de vehículos:
 - **Multimedia:** Venta e instalación de centrales multimedia originales y alternativas (Android/CarPlay).
@@ -155,7 +157,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
 - **Polarizados:** Servicio integral para vehículos y comercial/residencial.`;
 
       // Second message: WhatsApp link
-      const secondMessage = `Si deseas más información, [toca aquí para hablar con un asesor](https://wa.me/5492213334444)`;
+      const secondMessage = `Si deseas más información, [toca aquí para hablar con un asesor](${whatsapp()})`;
 
       // Send first message
       setTimeout(() => {
@@ -182,6 +184,10 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
 
         setIsLoading(false);
       }, 600);
+    };
+
+    if (!enabled) {
+      answerWithoutAI();
       return;
     }
 
@@ -205,7 +211,8 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
           )
         );
         setIsLoading(false);
-      }
+      },
+      answerWithoutAI
     );
   };
 
@@ -235,7 +242,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 border border-zinc-700 overflow-hidden bg-zinc-950 p-1.5 flex items-center justify-center rounded-full">
                 <img
-                  src="https://i.ibb.co/dJgTzQQP/merlano-modified.png"
+                  src="/icons/merlano.svg"
                   alt="Merlano Assistant"
                   className="w-full h-full object-contain filter grayscale"
                 />
@@ -316,6 +323,9 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
             <div className="relative flex items-center gap-0">
               <input
                 type="text"
+                name="message"
+                autoComplete="off"
+                aria-label="Tu consulta"
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 onKeyDown={(e) => e.key === "Enter" && handleSend()}
@@ -355,7 +365,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
           className="bg-black w-16 h-16 flex items-center justify-center shadow-lg border border-zinc-700 hover:border-white transition-all duration-300 mb-6 overflow-hidden p-2.5 rounded-full"
         >
           <img
-            src="https://i.ibb.co/dJgTzQQP/merlano-modified.png"
+            src="/icons/merlano.svg"
             alt="Chat"
             className="w-full h-full object-contain filter grayscale"
           />

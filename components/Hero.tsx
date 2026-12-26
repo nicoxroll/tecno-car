@@ -1,44 +1,20 @@
 import React, { useEffect, useState } from "react";
 import { useScroll } from "../context/ScrollContext";
-import { supabase } from "../services/supabase";
+import { useSite } from "../services/site";
 import { ImageWithLoader } from "./ui/ImageWithLoader";
 
 const Hero: React.FC = () => {
   const [scrollY, setScrollY] = useState(0);
   const { scrollTo } = useScroll();
-  const [heroImage, setHeroImage] = useState(
-    "https://images.pexels.com/photos/305070/pexels-photo-305070.jpeg?auto=compress&cs=tinysrgb&w=1600"
-  );
-  const [heroTitle, setHeroTitle] = useState("MERLANO");
-  const [heroSubtitle, setHeroSubtitle] = useState("TECNOLOGÍA VEHICULAR");
-  const [heroDescription, setHeroDescription] = useState(
-    "Especialistas en electrónica automotriz avanzada. Multimedia, seguridad y confort en Berisso."
-  );
-
-  useEffect(() => {
-    const fetchHero = async () => {
-      const { data } = await supabase
-        .from("site_config")
-        .select("key, value")
-        .in("key", [
-          "main_hero_image",
-          "main_hero_title",
-          "main_hero_subtitle",
-          "main_hero_description",
-        ]);
-
-      if (data) {
-        data.forEach((item) => {
-          if (item.key === "main_hero_image") setHeroImage(item.value);
-          if (item.key === "main_hero_title") setHeroTitle(item.value);
-          if (item.key === "main_hero_subtitle") setHeroSubtitle(item.value);
-          if (item.key === "main_hero_description")
-            setHeroDescription(item.value);
-        });
-      }
-    };
-    fetchHero();
-  }, []);
+  const config = useSite()?.config ?? {};
+  const heroImage =
+    config.main_hero_image ??
+    "https://images.pexels.com/photos/305070/pexels-photo-305070.jpeg?auto=compress&cs=tinysrgb&w=1600";
+  const heroTitle = config.main_hero_title ?? "MERLANO";
+  const heroSubtitle = config.main_hero_subtitle ?? "TECNOLOGÍA VEHICULAR";
+  const heroDescription =
+    config.main_hero_description ??
+    "Especialistas en electrónica automotriz avanzada. Multimedia, seguridad y confort en Berisso.";
 
   useEffect(() => {
     const handleScroll = () => {
@@ -88,7 +64,7 @@ const Hero: React.FC = () => {
         >
           <div className="w-24 h-24 border border-zinc-500/50 bg-black/50 backdrop-blur-md flex items-center justify-center mx-auto overflow-hidden p-2 rounded-full">
             <img
-              src="https://i.ibb.co/dJgTzQQP/merlano-modified.png"
+              src="/icons/merlano.svg"
               alt="Merlano Logo"
               className="w-full h-full object-contain filter grayscale"
             />

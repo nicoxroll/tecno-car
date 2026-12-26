@@ -1,4 +1,5 @@
 // El asistente de Merlano. Contesta de a poco: una línea de JSON por cada parte de la respuesta.
+import { local, rows } from "./_data.js";
 import { fail, gemini, refuse, text } from "./_gemini.js";
 import { nvidia } from "./_nvidia.js";
 
@@ -28,26 +29,18 @@ const OFFLINE = `
 You can't look anything up on the web. If you are not sure about a compatibility, a price or a wiring detail, say so and suggest checking it with the shop.
 `;
 
-const rows = (query) =>
-  fetch(`${process.env.VITE_SUPABASE_URL}/rest/v1/${query}`, {
-    headers: { apikey: process.env.VITE_SUPABASE_ANON_KEY },
-    signal: AbortSignal.timeout(4000),
-  }).then((r) => (r.ok ? r.json() : Promise.reject(new Error(`Supabase: ${r.status}`))));
-
 /** Lo que el panel cargó sobre el negocio y el catálogo. Sin base, el catálogo sale del archivo del sitio. */
-async function business(site) {
+async function business() {
   const [config, products] = await Promise.all([
-    rows("site_config?select=value&key=eq.ai_knowledge_base").catch(() => []),
-    rows("products?select=name,price,category,description&order=id")
-      .catch(() => fetch(new URL("/data/products.json", site)).then((r) => r.json()))
-      .catch(() => []),
+    rows("site_config?select=value&key=eq.ai_knowledge_base"),
+    rows("products?select=name,price,category,description&order=id"),
   ]);
   return `
 [INFORMACIÓN ADICIONAL DEL NEGOCIO]
-${config[0]?.value ?? ""}
+${config?.[0]?.value ?? ""}
 
 [CATÁLOGO DE PRODUCTOS DISPONIBLES]
-${products.map((p) => `- ${p.name}: $${p.price} (${p.category}) - ${p.description}`).join("\n")}
+${(products ?? local.products).map((p) => `- ${p.name}: $${p.price} (${p.category}) - ${p.description}`).join("\n")}
 `;
 }
 
@@ -80,6 +73,8 @@ async function* answer(system, turns) {
   }
 }
 
+const HEADERS = { "Content-Type": "application/x-ndjson; charset=utf-8", "Cache-Control": "no-store" };
+
 async function* lines(first, parts) {
   try {
     for (let part = first; !part.done; part = await parts.next()) yield JSON.stringify(part.value) + "\n";
@@ -89,12 +84,13 @@ async function* lines(first, parts) {
   }
 }
 
+/** Nadie puede contestar. No es un error de la página: ella muestra los servicios y el WhatsApp. */
+const offline = () => new Response('{"offline":true}\n', { headers: HEADERS });
+
 export async function POST(request) {
   const no = refuse(request, "chat", 30);
   if (no) return no;
-  if (!nvidia && !gemini) {
-    return fail(503, "En este momento el asistente no se encuentra disponible, enviar mensaje a 2213334444");
-  }
+  if (!nvidia && !gemini) return offline();
 
   const body = await request.json().catch(() => null);
   const message = text(body?.message, 4000);
@@ -106,14 +102,14 @@ export async function POST(request) {
   while (history[0]?.role === "model") history.shift();
 
   try {
-    const parts = answer(WHO + (await business(request.url)), [...history, { role: "user", text: message }]);
-    // Con la primera parte ya se sabe que alguien contesta: hasta acá, si falla, se avisa con un error.
+    const parts = answer(WHO + (await business()), [...history, { role: "user", text: message }]);
+    // Con la primera parte ya se sabe que alguien contesta.
     const first = await parts.next();
     return new Response(ReadableStream.from(lines(first, parts)).pipeThrough(new TextEncoderStream()), {
-      headers: { "Content-Type": "application/x-ndjson; charset=utf-8", "Cache-Control": "no-store" },
+      headers: HEADERS,
     });
   } catch (e) {
     console.error("Chat:", e?.status, String(e?.message).slice(0, 300));
-    return fail(502, "Lo siento, tuve un problema al procesar tu consulta. Por favor intenta de nuevo.");
+    return offline();
   }
 }

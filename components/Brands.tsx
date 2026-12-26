@@ -1,107 +1,82 @@
 import React from "react";
 
+// Los trazos salen de simple-icons (CC0). Van en el código para no depender de otro sitio.
 const BRANDS = [
   {
     name: "Tesla",
-    logo: "https://upload.wikimedia.org/wikipedia/commons/thumb/e/e8/Tesla_logo.png/512px-Tesla_logo.png",
+    box: "0 0 24 24",
+    size: "h-12 md:h-16",
+    path: "M12 5.362l2.475-3.026s4.245.09 8.471 2.054c-1.082 1.636-3.231 2.438-3.231 2.438-.146-1.439-1.154-1.79-4.354-1.79L12 24 8.619 5.034c-3.18 0-4.188.354-4.335 1.792 0 0-2.146-.795-3.229-2.43C5.28 2.431 9.525 2.34 9.525 2.34L12 5.362l-.004.002H12v-.002zm0-3.899c3.415-.03 7.326.528 11.328 2.28.535-.968.672-1.395.672-1.395C19.625.612 15.528.015 12 0 8.472.015 4.375.61 0 2.349c0 0 .195.525.672 1.396C4.674 1.989 8.585 1.435 12 1.46v.003z",
   },
   {
     name: "Audi",
-    logo: "https://upload.wikimedia.org/wikipedia/commons/thumb/7/7f/Audi_logo_detail.svg/512px-Audi_logo_detail.svg.png",
+    box: "0 7.85 24 8.3",
+    size: "h-7 md:h-9",
+    path: "M19.848,7.848c-0.992,0-1.902,0.348-2.616,0.928c-0.714-0.58-1.624-0.928-2.616-0.928 c-0.992,0-1.902,0.348-2.616,0.928c-0.714-0.58-1.624-0.928-2.616-0.928c-0.992,0-1.902,0.348-2.616,0.928 c-0.714-0.58-1.624-0.928-2.616-0.928C1.859,7.848,0,9.707,0,12s1.859,4.152,4.152,4.152c0.992,0,1.902-0.348,2.616-0.928 c0.714,0.58,1.624,0.928,2.616,0.928c0.992,0,1.902-0.348,2.616-0.928c0.714,0.58,1.624,0.928,2.616,0.928 c0.992,0,1.902-0.348,2.616-0.928c0.714,0.58,1.624,0.928,2.616,0.928C22.141,16.152,24,14.293,24,12S22.141,7.848,19.848,7.848z M17.232,13.866c-0.376-0.526-0.598-1.17-0.598-1.866c0-0.696,0.222-1.34,0.598-1.866c0.376,0.526,0.598,1.17,0.598,1.866 C17.83,12.696,17.608,13.34,17.232,13.866z M12,13.866c-0.376-0.526-0.598-1.17-0.598-1.866c0-0.696,0.222-1.34,0.598-1.866 c0.376,0.526,0.598,1.17,0.598,1.866C12.598,12.696,12.376,13.34,12,13.866z M6.768,13.866C6.392,13.34,6.17,12.696,6.17,12 c0-0.696,0.222-1.34,0.598-1.866C7.144,10.66,7.366,11.304,7.366,12C7.366,12.696,7.144,13.34,6.768,13.866z M0.938,12 c0-1.775,1.439-3.214,3.214-3.214c0.736,0,1.414,0.248,1.956,0.665C5.56,10.154,5.232,11.039,5.232,12 c0,0.961,0.328,1.846,0.876,2.549c-0.542,0.416-1.22,0.665-1.956,0.665C2.377,15.214,0.938,13.775,0.938,12z M7.428,14.549 C7.976,13.846,8.304,12.961,8.304,12c0-0.961-0.328-1.846-0.876-2.549c0.542-0.416,1.22-0.665,1.956-0.665 c0.736,0,1.414,0.248,1.956,0.665c-0.549,0.704-0.876,1.588-0.876,2.549c0,0.961,0.328,1.846,0.876,2.549 c-0.542,0.416-1.22,0.665-1.956,0.665C8.648,15.214,7.97,14.966,7.428,14.549z M12.66,14.549c0.549-0.704,0.876-1.588,0.876-2.549 c0-0.961-0.328-1.846-0.876-2.55c0.542-0.416,1.22-0.665,1.956-0.665s1.414,0.248,1.956,0.665 c-0.549,0.704-0.876,1.588-0.876,2.549c0,0.961,0.328,1.846,0.876,2.549c-0.542,0.416-1.22,0.665-1.956,0.665 C13.88,15.214,13.202,14.966,12.66,14.549z M19.848,15.214c-0.736,0-1.414-0.248-1.956-0.665c0.548-0.704,0.876-1.588,0.876-2.549 c0-0.961-0.328-1.846-0.876-2.549c0.542-0.416,1.22-0.665,1.956-0.665c1.775,0,3.214,1.439,3.214,3.214 S21.623,15.214,19.848,15.214z",
   },
   {
     name: "Mercedes-Benz",
-    logo: "https://upload.wikimedia.org/wikipedia/commons/thumb/9/90/Mercedes-Logo.svg/512px-Mercedes-Logo.svg.png",
+    box: "0 0 24 24",
+    size: "h-12 md:h-16",
+    path: "M12 0c6.623 0 12 5.377 12 12s-5.377 12-12 12S0 18.623 0 12 5.377 0 12 0zM3.245 17.539A10.357 10.357 0 0012 22.36c3.681 0 6.917-1.924 8.755-4.821L12 14.203zm10.663-6.641l7.267 5.915A10.306 10.306 0 0022.36 12c0-5.577-4.417-10.131-9.94-10.352zm-2.328-9.25C6.057 1.869 1.64 6.423 1.64 12c0 1.737.428 3.374 1.185 4.813l7.267-5.915z",
   },
-  
   {
     name: "Volkswagen",
-    logo: "https://upload.wikimedia.org/wikipedia/commons/thumb/6/6d/Volkswagen_logo_2019.svg/512px-Volkswagen_logo_2019.svg.png",
+    box: "0 0 24 24",
+    size: "h-12 md:h-16",
+    path: "M12 0C5.36 0 0 5.36 0 12S5.36 24 12 24 24 18.64 24 12 18.64 0 12 0M12 1.41C13.2 1.41 14.36 1.63 15.43 2L12.13 9.13C12.09 9.17 12.09 9.26 12 9.26S11.91 9.17 11.87 9.13L8.57 2C9.64 1.63 10.8 1.42 12 1.42M6.9 2.74L10.72 10.97C10.8 11.14 10.89 11.19 11 11.19H13C13.12 11.19 13.2 11.14 13.29 10.97L17.06 2.74C18.64 3.64 20 4.93 20.96 6.47L15.6 16.84C15.56 16.93 15.5 16.97 15.47 16.97C15.39 16.97 15.39 16.89 15.34 16.84L13.29 12.3C13.2 12.13 13.12 12.09 13 12.09H11C10.89 12.09 10.8 12.13 10.71 12.3L8.66 16.84C8.61 16.89 8.62 16.97 8.53 16.97C8.44 16.97 8.44 16.89 8.4 16.84L3 6.47C3.94 4.93 5.32 3.64 6.9 2.74M2.06 8.53L8.23 20.53C8.31 20.7 8.4 20.83 8.62 20.83C8.83 20.83 8.91 20.7 9 20.53L11.87 14.14C11.91 14.06 11.96 14 12 14C12.09 14 12.09 14.1 12.13 14.14L15.04 20.53C15.13 20.7 15.21 20.83 15.43 20.83C15.64 20.83 15.73 20.7 15.81 20.53L22 8.53C22.37 9.6 22.59 10.76 22.59 12C22.54 17.79 17.79 22.59 12 22.59C6.21 22.59 1.46 17.79 1.46 12C1.46 10.8 1.67 9.65 2.06 8.53Z",
   },
   {
     name: "Toyota",
-    logo: "https://upload.wikimedia.org/wikipedia/commons/thumb/9/9d/Toyota_carlogo.svg/512px-Toyota_carlogo.svg.png",
+    box: "0 3.85 24 16.3",
+    size: "h-10 md:h-14",
+    path: "M12 3.848C5.223 3.848 0 7.298 0 12c0 4.702 5.224 8.152 12 8.152S24 16.702 24 12c0-4.702-5.223-8.152-12-8.152zm7.334 3.839c0 1.08-1.725 1.913-4.488 2.246-.26-2.58-1.005-4.279-1.963-4.913 2.948.184 6.45 1.227 6.45 2.667zM12 16.401c-.96 0-1.746-1.5-1.808-4.389.577.047 1.18.072 1.808.072.628 0 1.23-.025 1.807-.072-.061 2.89-.847 4.389-1.807 4.389zm0-6.308c-.59 0-1.155-.019-1.69-.054.261-1.728.92-3.15 1.69-3.15.77 0 1.428 1.422 1.689 3.15-.535.034-1.099.054-1.689.054zm-.882-5.075c-.956.633-1.706 2.333-1.964 4.915C6.391 9.6 4.665 8.767 4.665 7.687c0-1.44 3.504-2.49 6.453-2.669zM2.037 11.68a5.265 5.265 0 011.048-3.164c.27 1.547 2.522 2.881 5.972 3.37V12c0 3.772.879 6.203 2.087 6.97-5.107-.321-9.107-3.48-9.107-7.29zm10.823 7.29c1.207-.767 2.087-3.198 2.087-6.97v-.115c3.447-.488 5.704-1.826 5.972-3.37a5.26 5.26 0 011.049 3.165c-.004 3.81-4.008 6.969-9.109 7.29z",
   },
   {
     name: "Honda",
-    logo: "https://upload.wikimedia.org/wikipedia/commons/thumb/3/38/Honda.svg/512px-Honda.svg.png",
+    box: "0 2.24 24 19.53",
+    size: "h-11 md:h-14",
+    path: "M23.902 6.87c-.33-3.218-2.47-3.895-4.354-4.204-.946-.16-2.63-.3-3.716-.34-.946-.06-3.168-.09-3.835-.09-.657 0-2.89.03-3.835.09-1.076.04-2.77.18-3.716.34C2.563 2.985.42 3.66.092 6.87c-.08.877-.1 2.023-.09 3.248.03 2.031.2 3.406.3 4.363.07.657.338 2.62.687 3.636.478 1.395.916 1.803 1.424 2.222.937.757 2.471.996 2.79 1.056 1.733.31 5.24.368 6.784.368 1.544 0 5.05-.05 6.784-.368.329-.06 1.863-.29 2.79-1.056.508-.419.946-.827 1.424-2.222.35-1.016.628-2.979.698-3.636.1-.957.279-2.332.299-4.363.04-1.225.01-2.371-.08-3.248m-1.176 5.4c-.19 2.57-.418 4.104-.747 5.22-.29.976-.637 1.623-1.165 2.092-.867.787-2.063.956-2.76 1.056-1.514.23-4.055.3-6.057.3-2.002 0-4.543-.08-6.057-.3-.697-.1-1.893-.269-2.76-1.056-.518-.469-.876-1.126-1.155-2.093-.329-1.105-.558-2.65-.747-5.22-.11-1.543-.09-4.054.08-5.4.258-2.011 1.255-3.018 3.387-3.396.996-.18 2.34-.31 3.606-.37 1.016-.07 2.7-.1 3.636-.09.936-.01 2.62.03 3.636.09 1.275.06 2.61.19 3.606.37 2.142.378 3.139 1.395 3.388 3.397.199 1.345.229 3.856.11 5.4m-5.202-8.39c-.548 2.462-.767 3.588-1.216 5.37-.428 1.715-.767 3.298-1.335 4.065-.587.777-1.365.947-1.893 1.006-.279.03-.478.04-1.066.05-.596 0-.796-.02-1.075-.05-.528-.06-1.315-.229-1.892-1.006-.578-.767-.907-2.35-1.335-4.064-.47-1.773-.678-2.91-1.236-5.37 0 0-.548.02-.797.04-.329.02-.588.05-.867.09.343 5.372.692 11.079 1.126 16.13a21.983 21.983 0 002.39.169c.33-1.266.748-3.02 1.207-3.767.378-.608.966-.677 1.295-.717.518-.07.956-.08 1.165-.08.2-.01.637 0 1.165.08.33.05.917.11 1.295.717.47.747.877 2.5 1.206 3.766 0 0 .358-.01 1.165-.05.41-.018.82-.058 1.226-.12.458-5.39.785-10.728 1.126-16.128-.28-.04-.538-.07-.867-.09-.23-.02-.787-.04-.787-.04z",
   },
 ];
 
-const Brands: React.FC = () => {
-  // Duplicate brands for seamless loop
-  const brandsRow1 = [...BRANDS, ...BRANDS, ...BRANDS, ...BRANDS];
-  const brandsRow2 = [...BRANDS].reverse();
-  const brandsRow2Duplicated = [
-    ...brandsRow2,
-    ...brandsRow2,
-    ...brandsRow2,
-    ...brandsRow2,
-  ];
+/** Una fila que da la vuelta sin saltos: la segunda mitad es igual a la primera. */
+const Row: React.FC<{ brands: typeof BRANDS; className: string }> = ({
+  brands,
+  className,
+}) => (
+  <div className={`flex gap-24 pr-24 w-max items-center ${className}`}>
+    {[...brands, ...brands, ...brands, ...brands].map((brand, index) => (
+      <svg
+        key={index}
+        viewBox={brand.box}
+        role={index < brands.length ? "img" : undefined}
+        aria-label={index < brands.length ? brand.name : undefined}
+        aria-hidden={index < brands.length ? undefined : true}
+        className={`${brand.size} w-auto flex-shrink-0 fill-white opacity-50 hover:opacity-100 transition-opacity duration-300`}
+      >
+        <path d={brand.path} />
+      </svg>
+    ))}
+  </div>
+);
 
-  return (
-    <section className="py-16 bg-black border-b border-zinc-900 overflow-hidden relative z-20">
-      {/* Gradient Overlays */}
-      <div className="absolute top-0 left-0 w-32 h-full bg-gradient-to-r from-black to-transparent z-10 pointer-events-none"></div>
-      <div className="absolute top-0 right-0 w-32 h-full bg-gradient-to-l from-black to-transparent z-10 pointer-events-none"></div>
+const Brands: React.FC = () => (
+  <section className="py-16 bg-black border-b border-zinc-900 overflow-hidden relative z-20">
+    {/* Gradient Overlays */}
+    <div className="absolute top-0 left-0 w-32 h-full bg-gradient-to-r from-black to-transparent z-10 pointer-events-none"></div>
+    <div className="absolute top-0 right-0 w-32 h-full bg-gradient-to-l from-black to-transparent z-10 pointer-events-none"></div>
 
-      <div className="flex flex-col gap-12 opacity-50 hover:opacity-100 transition-opacity duration-500">
-        {/* Row 1 */}
-        <div className="flex gap-24 animate-marquee whitespace-nowrap w-max items-center">
-          {brandsRow1.map((brand, index) => (
-            <div
-              key={`r1-${index}`}
-              className="h-12 md:h-16 w-auto flex items-center justify-center grayscale brightness-0 invert opacity-50 hover:opacity-100 transition-all duration-300"
-            >
-              <img
-                src={brand.logo}
-                alt={brand.name}
-                crossOrigin="anonymous"
-                className="h-full w-auto object-contain"
-                onError={(e) => {
-                  // Fallback to text if image fails
-                  const parent = e.currentTarget.parentElement;
-                  if (parent) {
-                    e.currentTarget.style.display = "none";
-                    parent.innerText = brand.name;
-                    parent.className =
-                      "text-3xl md:text-5xl font-bold text-zinc-800 uppercase tracking-tighter hover:text-white transition-colors cursor-default select-none";
-                  }
-                }}
-              />
-            </div>
-          ))}
-        </div>
-
-        {/* Row 2 */}
-        <div className="flex gap-24 animate-marquee-reverse whitespace-nowrap w-max -ml-12 items-center">
-          {brandsRow2Duplicated.map((brand, index) => (
-            <div
-              key={`r2-${index}`}
-              className="h-12 md:h-16 w-auto flex items-center justify-center grayscale brightness-0 invert opacity-50 hover:opacity-100 transition-all duration-300"
-            >
-              <img
-                src={brand.logo}
-                alt={brand.name}
-                crossOrigin="anonymous"
-                className="h-full w-auto object-contain"
-                onError={(e) => {
-                  // Fallback to text if image fails
-                  const parent = e.currentTarget.parentElement;
-                  if (parent) {
-                    e.currentTarget.style.display = "none";
-                    parent.innerText = brand.name;
-                    parent.className =
-                      "text-3xl md:text-5xl font-bold text-zinc-800 uppercase tracking-tighter hover:text-white transition-colors cursor-default select-none";
-                  }
-                }}
-              />
-            </div>
-          ))}
-        </div>
+    <div className="flex flex-col gap-12 opacity-50 hover:opacity-100 transition-opacity duration-500">
+      <Row brands={BRANDS} className="animate-marquee" />
+      <div aria-hidden="true">
+        <Row
+          brands={[...BRANDS].reverse()}
+          className="animate-marquee-reverse -ml-12"
+        />
       </div>
-    </section>
-  );
-};
+    </div>
+  </section>
+);
 
 export default Brands;

@@ -13,17 +13,19 @@ import {
 import React, { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { useCart } from "../context/CartContext";
-import { supabase } from "../services/supabase";
+import { usePhone, useSite } from "../services/site";
 
 interface CheckoutProps {
   onBack: () => void;
 }
 
 const Checkout: React.FC<CheckoutProps> = ({ onBack }) => {
-  const { cart, removeFromCart, cartTotal, clearCart } = useCart();
+  const { cart, removeFromCart, updateQuantity, cartTotal, clearCart } =
+    useCart();
+  const online = useSite()?.online;
+  const { whatsapp } = usePhone();
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
   const [loading, setLoading] = useState(false);
-  const [companyPhone, setCompanyPhone] = useState("5492213334444");
 
   // Form State
   const [formData, setFormData] = useState({
@@ -48,22 +50,7 @@ const Checkout: React.FC<CheckoutProps> = ({ onBack }) => {
 
   useEffect(() => {
     window.scrollTo(0, 0);
-    fetchCompanyPhone();
   }, []);
-
-  const fetchCompanyPhone = async () => {
-    const { data } = await supabase
-      .from("site_config")
-      .select("value")
-      .eq("key", "company_phone")
-      .single();
-
-    if (data?.value) {
-      // Clean phone number for WhatsApp URL
-      const cleanPhone = data.value.replace(/\D/g, "");
-      setCompanyPhone(cleanPhone || "5492213334444");
-    }
-  };
 
   const validateStep2 = () => {
     if (!formData.name || !formData.lastName || !formData.phone) {
@@ -83,108 +70,66 @@ const Checkout: React.FC<CheckoutProps> = ({ onBack }) => {
       return;
     }
 
-    setLoading(true);
+    const code = `ORD-${Date.now().toString().slice(-6)}${Math.random()
+      .toString(36)
+      .substring(2, 5)
+      .toUpperCase()}`;
+    const customer = `${formData.name} ${formData.lastName}`;
+    const payment =
+      paymentMethod === "transfer" ? "Transferencia" : "Efectivo";
+    const items = cart.map(
+      (item) =>
+        `${item.name}${item.model ? ` (${item.model})` : ""} x${item.quantity}`
+    );
 
-    try {
-      // Generate unique order code
-      const orderCode = `ORD-${Date.now().toString().slice(-6)}${Math.random()
-        .toString(36)
-        .substring(2, 5)
-        .toUpperCase()}`;
-
-      // 1. Create order in Supabase
-      const orderData = {
-        customer: `${formData.name} ${formData.lastName}`,
-        email: formData.email,
-        phone: formData.phone,
-        total: cartTotal,
-        status: "Pendiente",
-        items: cart.map(
-          (item) =>
-            `${item.name}${item.model ? ` (${item.model})` : ""} x${
-              item.quantity
-            }`
-        ),
-        payment_method:
-          paymentMethod === "transfer" ? "Transferencia" : "Efectivo",
-        date: new Date().toISOString().split("T")[0],
-        code: orderCode,
-      };
-
-      const { data: saleData, error: saleError } = await supabase
-        .from("sales")
-        .insert([orderData])
-        .select()
-        .single();
-
-      if (saleError) throw saleError;
-
-      // 2. Create sale items
-      const saleItems = cart.map((item) => ({
-        sale_id: saleData.id,
-        product_id: item.id,
-        product_name: item.name,
-        quantity: item.quantity,
-        unit_price: item.price,
-      }));
-
-      const { error: itemsError } = await supabase
-        .from("sale_items")
-        .insert(saleItems);
-
-      if (itemsError) throw itemsError;
-
-      // 3. Update stock
-      for (const item of cart) {
-        const { data: product } = await supabase
-          .from("products")
-          .select("stock")
-          .eq("id", item.id)
-          .single();
-
-        if (product) {
-          const currentStock = product.stock || 0;
-          const newStock = Math.max(0, currentStock - item.quantity);
-          await supabase
-            .from("products")
-            .update({ stock: newStock })
-            .eq("id", item.id);
-        }
+    // El pedido llega por WhatsApp. En la base queda, además, para el panel: si falla, la venta sigue.
+    if (online) {
+      setLoading(true);
+      try {
+        const { registerOrder } = await import("../services/orders");
+        await registerOrder(
+          {
+            code,
+            customer,
+            email: formData.email,
+            phone: formData.phone,
+            payment_method: payment,
+            total: cartTotal,
+            items,
+          },
+          cart
+        );
+      } catch (error) {
+        console.error("Error registering order:", error);
       }
-
-      // 2. Generate WhatsApp Message
-      const itemsList = cart
-        .map(
-          (item) =>
-            `• ${item.name}${item.model ? ` (${item.model})` : ""} (x${
-              item.quantity
-            }) - $${(Number(item.price) * item.quantity).toLocaleString()}`
-        )
-        .join("%0A");
-      const message = `Hola! Quiero confirmar mi pedido:%0A%0A*Código:* ${orderCode}%0A*Cliente:* ${
-        formData.name
-      } ${formData.lastName}%0A${
-        formData.email ? `*Email:* ${formData.email}%0A` : ""
-      }${
-        formData.phone ? `*Teléfono:* ${formData.phone}%0A` : ""
-      }%0A*Pedido:*%0A${itemsList}%0A%0A*Total:* $${cartTotal.toLocaleString()}%0A*Método de Pago:* ${
-        paymentMethod === "transfer" ? "Transferencia" : "Efectivo"
-      }`;
-
-      const generatedUrl = `https://wa.me/${companyPhone}?text=${message}`;
-      setWhatsappUrl(generatedUrl);
-
-      // 3. Redirect to WhatsApp
-      window.open(generatedUrl, "_blank");
-
-      setStep(4);
-      clearCart();
-    } catch (error) {
-      console.error("Error creating order:", error);
-      toast.error("Hubo un error al procesar el pedido");
-    } finally {
       setLoading(false);
     }
+
+    const url = whatsapp(
+      [
+        "Hola! Quiero confirmar mi pedido:",
+        "",
+        `*Código:* ${code}`,
+        `*Cliente:* ${customer}`,
+        ...(formData.email ? [`*Email:* ${formData.email}`] : []),
+        `*Teléfono:* ${formData.phone}`,
+        "",
+        "*Pedido:*",
+        ...cart.map(
+          (item, i) =>
+            `• ${items[i]} - $${(
+              Number(item.price) * item.quantity
+            ).toLocaleString()}`
+        ),
+        "",
+        `*Total:* $${cartTotal.toLocaleString()}`,
+        `*Método de Pago:* ${payment}`,
+      ].join("\n")
+    );
+    setWhatsappUrl(url);
+    window.open(url, "_blank");
+    setStep(4);
+    clearCart();
   };
 
   if (step === 4) {
@@ -195,11 +140,12 @@ const Checkout: React.FC<CheckoutProps> = ({ onBack }) => {
             <CheckCircle size={40} strokeWidth={1} />
           </div>
           <h2 className="text-3xl text-white font-thin uppercase tracking-tight mb-4">
-            ¡Pedido Confirmado!
+            ¡Tu pedido está listo!
           </h2>
           <p className="text-zinc-400 font-light text-sm mb-8 leading-relaxed">
-            Muchas gracias por tu compra. Nos pondremos en contacto contigo a la
-            brevedad para coordinar el envío y los detalles finales.
+            Para confirmarlo, envía el mensaje que se abrió en WhatsApp. Nos
+            pondremos en contacto contigo para coordinar el envío y los detalles
+            finales.
           </p>
 
           <div className="space-y-3">
@@ -341,9 +287,12 @@ const Checkout: React.FC<CheckoutProps> = ({ onBack }) => {
                 <div className="space-y-6">
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
-                      <label className="block text-[10px] uppercase tracking-wider text-zinc-500 mb-2">Nombre *</label>
+                      <label htmlFor="checkout-given-name" className="block text-[10px] uppercase tracking-wider text-zinc-500 mb-2">Nombre *</label>
                       <input
+                        id="checkout-given-name"
                         type="text"
+                        name="given-name"
+                        autoComplete="given-name"
                         value={formData.name}
                         onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                         className="w-full bg-black border border-zinc-800 text-white text-sm p-4 focus:border-white outline-none"
@@ -352,9 +301,12 @@ const Checkout: React.FC<CheckoutProps> = ({ onBack }) => {
                       />
                     </div>
                     <div>
-                      <label className="block text-[10px] uppercase tracking-wider text-zinc-500 mb-2">Apellido *</label>
+                      <label htmlFor="checkout-family-name" className="block text-[10px] uppercase tracking-wider text-zinc-500 mb-2">Apellido *</label>
                       <input
+                        id="checkout-family-name"
                         type="text"
+                        name="family-name"
+                        autoComplete="family-name"
                         value={formData.lastName}
                         onChange={(e) => setFormData({ ...formData, lastName: e.target.value })}
                         className="w-full bg-black border border-zinc-800 text-white text-sm p-4 focus:border-white outline-none"
@@ -364,9 +316,12 @@ const Checkout: React.FC<CheckoutProps> = ({ onBack }) => {
                     </div>
                   </div>
                   <div>
-                    <label className="block text-[10px] uppercase tracking-wider text-zinc-500 mb-2">Email (Opcional)</label>
+                    <label htmlFor="checkout-email" className="block text-[10px] uppercase tracking-wider text-zinc-500 mb-2">Email (Opcional)</label>
                     <input
+                      id="checkout-email"
                       type="email"
+                      name="email"
+                      autoComplete="email"
                       value={formData.email}
                       onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                       className="w-full bg-black border border-zinc-800 text-white text-sm p-4 focus:border-white outline-none"
@@ -374,9 +329,12 @@ const Checkout: React.FC<CheckoutProps> = ({ onBack }) => {
                     />
                   </div>
                   <div>
-                    <label className="block text-[10px] uppercase tracking-wider text-zinc-500 mb-2">Teléfono / WhatsApp *</label>
+                    <label htmlFor="checkout-tel" className="block text-[10px] uppercase tracking-wider text-zinc-500 mb-2">Teléfono / WhatsApp *</label>
                     <input
+                      id="checkout-tel"
                       type="tel"
+                      name="tel"
+                      autoComplete="tel"
                       value={formData.phone}
                       onChange={(e) => setFormData({ ...formData, phone: e.target.value.replace(/\D/g, "") })}
                       className="w-full bg-black border border-zinc-800 text-white text-sm p-4 focus:border-white outline-none"
@@ -385,7 +343,7 @@ const Checkout: React.FC<CheckoutProps> = ({ onBack }) => {
                     />
                     <p>
                       <span className="text-[10px] text-zinc-600 mt-2">
-                        Solo números. Te contactaremos a este teléfono para coordinar el envio.
+                        Solo números. Te contactaremos a este teléfono para coordinar el envío.
                       </span>
                     </p>
                   </div>

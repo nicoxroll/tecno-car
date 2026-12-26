@@ -7,44 +7,66 @@ import {
   Instagram,
   X,
 } from "lucide-react";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
-import { supabase } from "../services/supabase";
+import { useSite } from "../services/site";
+
+interface Post {
+  id: string;
+  img: string;
+  title: string;
+  description?: string;
+  permalink: string;
+  platform?: string;
+}
+
+// Mientras el panel no tenga publicaciones cargadas.
+const PLACEHOLDERS: Post[] = [
+  {
+    id: "1",
+    img: "https://images.pexels.com/photos/170811/pexels-photo-170811.jpeg?auto=compress&cs=tinysrgb&w=1200",
+    title: "BMW TECH",
+    permalink: "https://instagram.com/merlanotecnologiavehicular",
+  },
+  {
+    id: "2",
+    img: "https://images.pexels.com/photos/120049/pexels-photo-120049.jpeg?auto=compress&cs=tinysrgb&w=1200",
+    title: "INTERIORES",
+    permalink: "https://instagram.com/merlanotecnologiavehicular",
+  },
+  {
+    id: "3",
+    img: "https://images.pexels.com/photos/100650/pexels-photo-100650.jpeg?auto=compress&cs=tinysrgb&w=1200",
+    title: "BLACK SERIES",
+    permalink: "https://instagram.com/merlanotecnologiavehicular",
+  },
+  {
+    id: "4",
+    img: "https://images.pexels.com/photos/136872/pexels-photo-136872.jpeg?auto=compress&cs=tinysrgb&w=1200",
+    title: "MERCEDES BENZ",
+    permalink: "https://instagram.com/merlanotecnologiavehicular",
+  },
+  {
+    id: "5",
+    img: "https://images.pexels.com/photos/794435/pexels-photo-794435.jpeg?auto=compress&cs=tinysrgb&w=1200",
+    title: "AUDI S-LINE",
+    permalink: "https://instagram.com/merlanotecnologiavehicular",
+  },
+  {
+    id: "6",
+    img: "https://images.pexels.com/photos/2526127/pexels-photo-2526127.jpeg?auto=compress&cs=tinysrgb&w=1200",
+    title: "DETALLADO",
+    permalink: "https://instagram.com/merlanotecnologiavehicular",
+  },
+];
 
 const Gallery: React.FC = () => {
-  const [selectedImage, setSelectedImage] = useState<{
-    id: string;
-    img: string;
-    title: string;
-    description?: string;
-    permalink: string;
-    platform?: string;
-  } | null>(null);
-  const [posts, setPosts] = useState<
-    {
-      id: string;
-      img: string;
-      title: string;
-      description?: string;
-      permalink: string;
-      platform?: string;
-    }[]
-  >([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    const fetchGalleryPosts = async () => {
-      try {
-        const { data, error } = await supabase
-          .from("gallery_posts")
-          .select("*")
-          .order("created_at", { ascending: false })
-          .limit(6);
-
-        if (error) throw error;
-
-        if (data && data.length > 0) {
-          const mappedPosts = data.map((post) => ({
+  const [selectedImage, setSelectedImage] = useState<Post | null>(null);
+  const gallery = useSite()?.gallery;
+  const posts = useMemo<Post[]>(
+    () =>
+      gallery?.length
+        ? gallery.map((post) => ({
             id: post.id,
             img: post.image_url,
             title: post.title,
@@ -53,99 +75,10 @@ const Gallery: React.FC = () => {
               post.instagram_url ||
               "https://instagram.com/merlanotecnologiavehicular",
             platform: post.platform || "instagram",
-          }));
-          setPosts(mappedPosts);
-        } else {
-          // Fallback if no posts in DB
-          const placeholderPosts = [
-            {
-              id: "1",
-              img: "https://images.pexels.com/photos/170811/pexels-photo-170811.jpeg?auto=compress&cs=tinysrgb&w=1200",
-              title: "BMW TECH",
-              permalink: "https://instagram.com/merlanotecnologiavehicular",
-            },
-            {
-              id: "2",
-              img: "https://images.pexels.com/photos/120049/pexels-photo-120049.jpeg?auto=compress&cs=tinysrgb&w=1200",
-              title: "INTERIORES",
-              permalink: "https://instagram.com/merlanotecnologiavehicular",
-            },
-            {
-              id: "3",
-              img: "https://images.pexels.com/photos/100650/pexels-photo-100650.jpeg?auto=compress&cs=tinysrgb&w=1200",
-              title: "BLACK SERIES",
-              permalink: "https://instagram.com/merlanotecnologiavehicular",
-            },
-            {
-              id: "4",
-              img: "https://images.pexels.com/photos/136872/pexels-photo-136872.jpeg?auto=compress&cs=tinysrgb&w=1200",
-              title: "MERCEDES BENZ",
-              permalink: "https://instagram.com/merlanotecnologiavehicular",
-            },
-            {
-              id: "5",
-              img: "https://images.pexels.com/photos/794435/pexels-photo-794435.jpeg?auto=compress&cs=tinysrgb&w=1200",
-              title: "AUDI S-LINE",
-              permalink: "https://instagram.com/merlanotecnologiavehicular",
-            },
-            {
-              id: "6",
-              img: "https://images.pexels.com/photos/2526127/pexels-photo-2526127.jpeg?auto=compress&cs=tinysrgb&w=1200",
-              title: "DETALLADO",
-              permalink: "https://instagram.com/merlanotecnologiavehicular",
-            },
-          ];
-          setPosts(placeholderPosts);
-        }
-      } catch (error) {
-        console.error("Error fetching gallery posts:", error);
-        // Fallback to placeholders on error
-        const placeholderPosts = [
-          {
-            id: "1",
-            img: "https://images.pexels.com/photos/170811/pexels-photo-170811.jpeg?auto=compress&cs=tinysrgb&w=1200",
-            title: "BMW TECH",
-            permalink: "https://instagram.com/merlanotecnologiavehicular",
-          },
-          {
-            id: "2",
-            img: "https://images.pexels.com/photos/120049/pexels-photo-120049.jpeg?auto=compress&cs=tinysrgb&w=1200",
-            title: "INTERIORES",
-            permalink: "https://instagram.com/merlanotecnologiavehicular",
-          },
-          {
-            id: "3",
-            img: "https://images.pexels.com/photos/100650/pexels-photo-100650.jpeg?auto=compress&cs=tinysrgb&w=1200",
-            title: "BLACK SERIES",
-            permalink: "https://instagram.com/merlanotecnologiavehicular",
-          },
-          {
-            id: "4",
-            img: "https://images.pexels.com/photos/136872/pexels-photo-136872.jpeg?auto=compress&cs=tinysrgb&w=1200",
-            title: "MERCEDES BENZ",
-            permalink: "https://instagram.com/merlanotecnologiavehicular",
-          },
-          {
-            id: "5",
-            img: "https://images.pexels.com/photos/794435/pexels-photo-794435.jpeg?auto=compress&cs=tinysrgb&w=1200",
-            title: "AUDI S-LINE",
-            permalink: "https://instagram.com/merlanotecnologiavehicular",
-          },
-          {
-            id: "6",
-            img: "https://images.pexels.com/photos/2526127/pexels-photo-2526127.jpeg?auto=compress&cs=tinysrgb&w=1200",
-            title: "DETALLADO",
-            permalink: "https://instagram.com/merlanotecnologiavehicular",
-          },
-        ];
-        setPosts(placeholderPosts);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchGalleryPosts();
-  }, []);
+          }))
+        : PLACEHOLDERS,
+    [gallery]
+  );
 
   const handleNext = (e?: React.MouseEvent) => {
     e?.stopPropagation();
@@ -211,13 +144,9 @@ const Gallery: React.FC = () => {
         </div>
 
         <div className="grid grid-cols-2 md:grid-cols-3 gap-0.5 bg-zinc-900 border border-zinc-900">
-          {loading ? (
+          {!gallery ? (
             <div className="col-span-full flex justify-center py-24 bg-black">
               <CircularProgress sx={{ color: "white" }} />
-            </div>
-          ) : posts.length === 0 ? (
-            <div className="col-span-full py-24 text-center text-zinc-500">
-              No hay publicaciones disponibles.
             </div>
           ) : (
             <>
