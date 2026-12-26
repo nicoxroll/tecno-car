@@ -1,39 +1,20 @@
-import React, { useState, useEffect } from "react";
+import React from "react";
 import { useScroll } from "../context/ScrollContext";
-import { supabase } from "../services/supabase";
+import { useSite } from "../services/site";
 import { Instagram, Facebook } from "lucide-react";
 
 const Footer: React.FC = () => {
   const { scrollTo } = useScroll();
-  const [developedBy, setDevelopedBy] = useState("Desarrollado por Arise");
-  const [socialLinks, setSocialLinks] = useState({
-    instagram: "https://instagram.com/merlanotecnologiavehicular",
-    facebook: "https://facebook.com/merlanotecnologiavehicular",
-  });
-
-  useEffect(() => {
-    const fetchFooterConfig = async () => {
-      const { data } = await supabase
-        .from("site_config")
-        .select("key, value")
-        .in("key", [
-          "footer_developed_by",
-          "social_instagram",
-          "social_facebook",
-        ]);
-
-      if (data) {
-        data.forEach((item) => {
-          if (item.key === "footer_developed_by") setDevelopedBy(item.value);
-          if (item.key === "social_instagram")
-            setSocialLinks((prev) => ({ ...prev, instagram: item.value }));
-          if (item.key === "social_facebook")
-            setSocialLinks((prev) => ({ ...prev, facebook: item.value }));
-        });
-      }
-    };
-    fetchFooterConfig();
-  }, []);
+  const config = useSite()?.config ?? {};
+  const developedBy = config.footer_developed_by ?? "Desarrollado por Arise";
+  const socialLinks = {
+    instagram:
+      config.social_instagram ??
+      "https://instagram.com/merlanotecnologiavehicular",
+    facebook:
+      config.social_facebook ??
+      "https://facebook.com/merlanotecnologiavehicular",
+  };
 
   const handleLinkClick = (e: React.MouseEvent, href: string) => {
     e.preventDefault();

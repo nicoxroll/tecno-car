@@ -1,9 +1,8 @@
 import Lenis from "lenis";
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { Toaster } from "sonner";
-import { supabase } from "./services/supabase";
 import About from "./components/About";
-import Admin from "./components/Admin";
+import AdminOffline from "./components/AdminOffline";
 import Brands from "./components/Brands";
 import CartDrawer from "./components/CartDrawer";
 import Catalog from "./components/Catalog";
@@ -23,7 +22,17 @@ import VideoSection from "./components/VideoSection";
 import Services from "./components/Services";
 import { CartProvider } from "./context/CartContext";
 import { ScrollProvider } from "./context/ScrollContext";
+import { useSite } from "./services/site";
 import { Product, Service, ViewState } from "./types";
+
+// El panel pesa más que toda la página: se baja sólo al entrar.
+const Admin = lazy(() => import("./components/Admin"));
+
+const Loading = () => (
+  <div className="min-h-screen bg-black flex items-center justify-center">
+    <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-white"></div>
+  </div>
+);
 
 function App() {
   const [currentView, setCurrentView] = useState<ViewState>(() =>
@@ -35,9 +44,10 @@ function App() {
   const [chatPendingMessage, setChatPendingMessage] = useState<
     string | undefined
   >(undefined);
-  const [maintenanceMode, setMaintenanceMode] = useState(false);
-  const [aiChatEnabled, setAiChatEnabled] = useState(true);
-  const [checkingMaintenance, setCheckingMaintenance] = useState(true);
+  // La página se muestra enseguida; si el panel la puso en mantenimiento, el aviso llega después.
+  const site = useSite();
+  const maintenanceMode = site?.config.maintenance_mode === "true";
+  const aiChatEnabled = site?.config.ai_chat_enabled !== "false";
 
   // Fixed sections order
   const sectionsOrder = [
@@ -77,46 +87,6 @@ function App() {
       (window as any).lenis = null;
     };
   }, []);
-
-  useEffect(() => {
-    const checkMaintenance = async () => {
-      if (currentView === "admin") {
-        setCheckingMaintenance(false);
-        return;
-      }
-      
-      setCheckingMaintenance(true);
-      try {
-        const { data } = await supabase
-          .from("site_config")
-          .select("key, value")
-          .in("key", ["maintenance_mode", "ai_chat_enabled"]);
-        
-        if (data) {
-          const maintenance = data.find(item => item.key === "maintenance_mode");
-          const aiChat = data.find(item => item.key === "ai_chat_enabled");
-          
-          if (maintenance && maintenance.value === "true") {
-            setMaintenanceMode(true);
-          } else {
-            setMaintenanceMode(false);
-          }
-
-          if (aiChat && aiChat.value === "false") {
-            setAiChatEnabled(false);
-          } else {
-            setAiChatEnabled(true);
-          }
-        }
-      } catch (e) {
-        console.error("Error checking maintenance:", e);
-      } finally {
-        setCheckingMaintenance(false);
-      }
-    };
-    
-    checkMaintenance();
-  }, [currentView]);
 
   const handleNavigate = (view: ViewState) => {
     setCurrentView(view);
@@ -236,15 +206,11 @@ function App() {
     footer: <Footer key="footer" />,
   };
 
-  const content = checkingMaintenance && currentView !== "admin" ? (
-    <div className="min-h-screen bg-black flex items-center justify-center">
-      <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-white"></div>
-    </div>
-  ) : maintenanceMode && currentView !== "admin" ? (
+  const content = maintenanceMode && currentView !== "admin" ? (
     <div className="min-h-screen bg-black text-white flex flex-col items-center justify-center p-4">
       <Toaster position="top-center" theme="dark" />
       <img
-        src="https://i.ibb.co/dJgTzQQP/merlano-modified.png"
+        src="/icons/merlano.svg"
         alt="Merlano Logo"
         className="w-24 h-24 object-contain grayscale opacity-80 mb-8"
       />
@@ -304,7 +270,15 @@ function App() {
         )}
 
         {currentView === "admin" && (
-          <Admin onBack={() => handleNavigate("landing")} />
+          <Suspense fallback={<Loading />}>
+            {!site ? (
+              <Loading />
+            ) : site.online ? (
+              <Admin onBack={() => handleNavigate("landing")} />
+            ) : (
+              <AdminOffline onBack={() => handleNavigate("landing")} />
+            )}
+          </Suspense>
         )}
       </main>
 

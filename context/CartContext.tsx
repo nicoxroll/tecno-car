@@ -27,7 +27,13 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
           String(item.id) === String(product.id) ? { ...item, quantity: item.quantity + 1 } : item
         );
       }
-      return [...prevCart, { ...product, quantity: 1 }];
+      // Se cobra lo que muestra la página: con descuento, si lo tiene.
+      const { price, discount_price } = product;
+      const discounted = discount_price && discount_price < price;
+      return [
+        ...prevCart,
+        { ...product, price: discounted ? discount_price : price, quantity: 1 },
+      ];
     });
     setIsCartOpen(true);
   };

@@ -2,8 +2,8 @@ import { CircularProgress } from "@mui/material";
 import { ArrowRight, X } from "lucide-react";
 import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { useSite } from "../services/site";
 import { Service, ViewState } from "../types";
-import { loadServices } from "../utils/dataLoader";
 
 interface ServicesProps {
   onNavigate?: (view: ViewState) => void;
@@ -13,23 +13,8 @@ interface ServicesProps {
 const Services: React.FC<ServicesProps> = ({ onServiceSelect }) => {
   const [visibleItems, setVisibleItems] = useState<number[]>([]);
   const [selectedService, setSelectedService] = useState<Service | null>(null);
-  const [services, setServices] = useState<Service[]>([]);
-  const [loading, setLoading] = useState(true);
+  const services = useSite()?.services;
   const sectionRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const loadData = async () => {
-      try {
-        const servicesData = await loadServices();
-        setServices(servicesData);
-      } catch (error) {
-        console.error("Error loading services:", error);
-      } finally {
-        setLoading(false);
-      }
-    };
-    loadData();
-  }, []);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -52,6 +37,8 @@ const Services: React.FC<ServicesProps> = ({ onServiceSelect }) => {
   }, [selectedService]);
 
   useEffect(() => {
+    if (!services) return;
+
     // Fallback for browsers that don't support IntersectionObserver
     if (!("IntersectionObserver" in window)) {
       setVisibleItems(services.map((s) => s.id));
@@ -78,9 +65,12 @@ const Services: React.FC<ServicesProps> = ({ onServiceSelect }) => {
     return () => observer.disconnect();
   }, [services]);
 
-  if (loading) {
+  if (!services) {
     return (
-      <section className="py-32 bg-black flex items-center justify-center">
+      <section
+        id="services"
+        className="py-32 bg-black flex items-center justify-center relative z-20"
+      >
         <CircularProgress size={40} sx={{ color: "white" }} />
       </section>
     );

@@ -2,8 +2,19 @@ import React, { useState, useEffect } from "react";
 import { Menu, X, ShoppingCart, User } from "lucide-react";
 import { useCart } from "../context/CartContext";
 import { useScroll } from "../context/ScrollContext";
+import { usePhone } from "../services/site";
 import { ViewState } from "../types";
-import { supabase } from "../services/supabase";
+
+/** Si en este navegador quedó abierta una sesión del panel. */
+const hasSession = () => {
+  try {
+    return Object.keys(localStorage).some((key) =>
+      /^sb-.+-auth-token$/.test(key)
+    );
+  } catch {
+    return false; // El navegador no deja guardar datos.
+  }
+};
 
 interface NavbarProps {
   onNavigate: (view: ViewState) => void;
@@ -16,33 +27,18 @@ const Navbar: React.FC<NavbarProps> = ({
 }) => {
   const [isScrolled, setIsScrolled] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [isLoggedIn] = useState(hasSession);
   const { cartCount, setIsCartOpen } = useCart();
+  const { whatsapp } = usePhone();
   const { scrollTo } = useScroll();
 
   useEffect(() => {
-    // Check active session
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setIsLoggedIn(!!session);
-    }).catch((error) => {
-      console.warn("Auth session check failed:", error);
-      setIsLoggedIn(false);
-    });
-
-    // Listen for auth changes
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
-      setIsLoggedIn(!!session);
-    });
-
     const handleScroll = () => {
       setIsScrolled(window.scrollY > 20);
     };
     window.addEventListener("scroll", handleScroll);
     return () => {
       window.removeEventListener("scroll", handleScroll);
-      subscription.unsubscribe();
     };
   }, []);
 
@@ -101,9 +97,8 @@ const Navbar: React.FC<NavbarProps> = ({
           >
             <div className="w-10 h-10 overflow-hidden border border-zinc-800 bg-black rounded-full">
               <img
-                src="https://i.ibb.co/dJgTzQQP/merlano-modified.png"
+                src="/icons/merlano.svg"
                 alt="Merlano Logo"
-                crossOrigin="anonymous"
                 className="w-full h-full object-cover filter grayscale transition-all duration-500"
               />
             </div>
@@ -215,7 +210,7 @@ const Navbar: React.FC<NavbarProps> = ({
               </a>
             ))}
             <a
-              href="https://wa.me/5492213334444"
+              href={whatsapp()}
               target="_blank"
               rel="noopener noreferrer"
               className="bg-white text-black py-6 px-8 text-sm tracking-widest uppercase font-medium text-center hover:bg-zinc-200 transition-colors mt-8 mx-8 mb-8"

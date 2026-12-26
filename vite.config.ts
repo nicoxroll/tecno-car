@@ -8,11 +8,13 @@ const api = (env: Record<string, string>): Plugin => ({
     Object.assign(process.env, env);
     server.middlewares.use(async (req, res, next) => {
       const name = /^\/api\/([a-z]+)$/.exec(req.url ?? '')?.[1];
-      if (!name || req.method !== 'POST') return next();
+      if (!name) return next();
       try {
-        const { POST } = await server.ssrLoadModule(`/api/${name}.js`);
-        const body = Buffer.concat(await req.toArray());
-        const answer: Response = await POST(new Request(`http://${req.headers.host}${req.url}`, { method: 'POST', headers: req.headers as HeadersInit, body }));
+        const answers = await server.ssrLoadModule(`/api/${name}.js`);
+        const { method = 'GET' } = req;
+        if (!answers[method]) return next();
+        const body = method === 'GET' ? undefined : Buffer.concat(await req.toArray());
+        const answer: Response = await answers[method](new Request(`http://${req.headers.host}${req.url}`, { method, headers: req.headers as HeadersInit, body }));
         res.writeHead(answer.status, Object.fromEntries(answer.headers));
         for await (const part of answer.body as any) res.write(part);
         res.end();

@@ -1,33 +1,12 @@
 import { ArrowRight, Clock, MapPin, Phone } from "lucide-react";
-import React, { useEffect, useState } from "react";
-import { supabase } from "../services/supabase";
+import React from "react";
+import { usePhone, useSite } from "../services/site";
 
 const Contact: React.FC = () => {
-  const [phone, setPhone] = useState("+54 221 333 4444");
-  const [hoursDays, setHoursDays] = useState("Lunes a Viernes");
-  const [hoursTime, setHoursTime] = useState("09:00 - 18:00 hs");
-
-  useEffect(() => {
-    const fetchContactInfo = async () => {
-      const { data } = await supabase
-        .from("site_config")
-        .select("key, value")
-        .in("key", [
-          "company_phone",
-          "company_hours_days",
-          "company_hours_time",
-        ]);
-
-      if (data) {
-        data.forEach((item) => {
-          if (item.key === "company_phone") setPhone(item.value);
-          if (item.key === "company_hours_days") setHoursDays(item.value);
-          if (item.key === "company_hours_time") setHoursTime(item.value);
-        });
-      }
-    };
-    fetchContactInfo();
-  }, []);
+  const config = useSite()?.config ?? {};
+  const { phone, whatsapp } = usePhone();
+  const hoursDays = config.company_hours_days ?? "Lunes a Viernes";
+  const hoursTime = config.company_hours_time ?? "09:00 - 18:00 hs";
 
   return (
     <section
@@ -87,7 +66,7 @@ const Contact: React.FC = () => {
 
               <div className="pt-8">
                 <a
-                  href="https://wa.me/5492213334444"
+                  href={whatsapp()}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-4 text-white hover:text-zinc-300 transition-colors group"
@@ -108,14 +87,13 @@ const Contact: React.FC = () => {
           {/* Map - Plaza Moreno with Dark Mode Filter */}
           <div className="relative min-h-[400px] bg-zinc-900 group overflow-hidden">
             <iframe
-              src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3271.783122530669!2d-57.95703768476206!3d-34.92145398037856!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x95a2e62b1f0085a1%3A0xbcfc44f0547312e3!2sPlaza%20Moreno!5e0!3m2!1sen!2sar!4v1620000000000!5m2!1sen!2sar&markers=color:0x000000%7C-34.92145,-57.95703"
+              src="https://www.openstreetmap.org/export/embed.html?bbox=-57.95978%2C-34.92469%2C-57.95430%2C-34.91822&layer=mapnik"
               width="100%"
               height="100%"
               style={{
                 border: 0,
                 filter: "grayscale(100%) invert(92%) contrast(83%)",
               }}
-              allowFullScreen={true}
               loading="lazy"
               className="absolute inset-0 w-full h-full"
               title="Mapa Plaza Moreno"
@@ -141,6 +119,15 @@ const Contact: React.FC = () => {
             </div>
 
             <div className="absolute top-0 left-0 w-full h-full pointer-events-none border-t border-zinc-800 lg:border-t-0"></div>
+
+            <a
+              href="https://www.google.com/maps/search/?api=1&query=-34.92145,-57.95704"
+              target="_blank"
+              rel="noreferrer"
+              className="absolute top-4 left-4 z-10 bg-black/80 border border-zinc-700 text-white text-[10px] uppercase tracking-widest px-4 py-3 hover:border-white transition-colors"
+            >
+              Abrir en Google Maps
+            </a>
           </div>
         </div>
       </div>

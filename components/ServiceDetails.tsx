@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { ArrowLeft, MessageCircle, Sparkles, CheckCircle, ChevronLeft, ChevronRight, X } from "lucide-react";
+import { usePhone } from "../services/site";
 import { Service } from "../types";
 
 interface ServiceDetailsProps {
@@ -14,6 +15,7 @@ const ServiceDetails: React.FC<ServiceDetailsProps> = ({
   onBack,
   onOpenChat,
 }) => {
+  const { whatsapp } = usePhone();
   const [timelineModalOpen, setTimelineModalOpen] = useState(false);
   const [currentTimelineIndex, setCurrentTimelineIndex] = useState(0);
 
@@ -125,6 +127,7 @@ const ServiceDetails: React.FC<ServiceDetailsProps> = ({
         <div className="absolute inset-0">
           <img
             src={service.image}
+            crossOrigin="anonymous"
             alt={service.title}
             className="w-full h-full object-cover"
           />
@@ -219,6 +222,7 @@ const ServiceDetails: React.FC<ServiceDetailsProps> = ({
                       <div className="aspect-video overflow-hidden border border-zinc-800 bg-zinc-900 relative group cursor-pointer" onClick={() => openTimelineModal(index)}>
                         <img
                           src={item.image}
+                          crossOrigin="anonymous"
                           alt={item.title}
                           className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110"
                         />
@@ -281,7 +285,9 @@ const ServiceDetails: React.FC<ServiceDetailsProps> = ({
                   Consultar con IA
                 </button>
                 <a
-                  href={`https://wa.me/5492213334444?text=Hola,%20me%20interesa%20saber%20m%C3%A1s%20sobre%20el%20servicio:%20${service.title}`}
+                  href={whatsapp(
+                    `Hola, me interesa saber más sobre el servicio: ${service.title}`
+                  )}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="w-full border border-zinc-700 bg-zinc-800/50 text-white py-4 px-6 uppercase tracking-[0.2em] text-[10px] font-medium hover:bg-[#25D366] hover:border-[#25D366] transition-all flex items-center justify-center gap-3"
@@ -330,6 +336,7 @@ const ServiceDetails: React.FC<ServiceDetailsProps> = ({
               <div className="relative w-full h-full bg-black flex items-center justify-center overflow-hidden border-b border-zinc-900 group">
                 <img
                   src={timelineData[currentTimelineIndex].image}
+                  crossOrigin="anonymous"
                   alt={timelineData[currentTimelineIndex].title}
                   className="max-h-[70vh] w-auto object-contain"
                 />

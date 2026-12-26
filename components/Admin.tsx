@@ -2,7 +2,6 @@ import { CircularProgress, Fade } from "@mui/material";
 import React, { useEffect, useState } from "react";
 import { supabase } from "../services/supabase";
 import { Service } from "../types";
-import { loadServices } from "../utils/dataLoader";
 import AdminLogin from "./admin/AdminLogin";
 import AdminNav from "./admin/AdminNav";
 import DashboardStats from "./admin/DashboardStats";
@@ -36,8 +35,12 @@ const Admin: React.FC<{ onBack: () => void }> = ({ onBack }) => {
 
     const loadData = async () => {
       try {
-        const servicesData = await loadServices();
-        setServices(servicesData);
+        const { data, error } = await supabase
+          .from("services")
+          .select("*")
+          .order("order", { ascending: true });
+        if (error) throw error;
+        setServices(data);
       } catch (error) {
         console.error("Error loading data:", error);
       }
@@ -73,7 +76,7 @@ const Admin: React.FC<{ onBack: () => void }> = ({ onBack }) => {
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-8 gap-4">
           <div className="flex items-center gap-4">
             <img
-              src="https://i.ibb.co/dJgTzQQP/merlano-modified.png"
+              src="/icons/merlano.svg"
               alt="Merlano Logo"
               className="w-8 h-8 sm:w-10 sm:h-10 object-contain grayscale opacity-80"
             />

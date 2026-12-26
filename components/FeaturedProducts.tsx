@@ -3,7 +3,7 @@ import { ArrowRight, ShoppingBag, X } from "lucide-react";
 import React, { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useCart } from "../context/CartContext";
-import { supabase } from "../services/supabase";
+import { useSite } from "../services/site";
 import { Product, ViewState } from "../types";
 
 interface FeaturedProductsProps {
@@ -16,8 +16,7 @@ const FeaturedProducts: React.FC<FeaturedProductsProps> = ({
   onProductSelect,
 }) => {
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
-  const [products, setProducts] = useState<Product[]>([]);
-  const [loading, setLoading] = useState(true);
+  const products = useSite()?.products.filter((p) => p.featured).slice(0, 4);
   const { addToCart } = useCart();
 
   useEffect(() => {
@@ -40,27 +39,6 @@ const FeaturedProducts: React.FC<FeaturedProductsProps> = ({
     };
   }, [selectedProduct]);
 
-  useEffect(() => {
-    const fetchFeaturedProducts = async () => {
-      try {
-        const { data, error } = await supabase
-          .from("products")
-          .select("*")
-          .eq("featured", true)
-          .limit(4);
-
-        if (error) throw error;
-        setProducts(data || []);
-      } catch (error) {
-        console.error("Error fetching featured products:", error);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchFeaturedProducts();
-  }, []);
-
   return (
     <section
       id="featured-products"
@@ -79,7 +57,7 @@ const FeaturedProducts: React.FC<FeaturedProductsProps> = ({
           </button>
         </div>
 
-        {loading ? (
+        {!products ? (
           <div className="flex justify-center py-12">
             <CircularProgress size={30} sx={{ color: "white" }} />
           </div>
@@ -186,6 +164,7 @@ const FeaturedProducts: React.FC<FeaturedProductsProps> = ({
               <div className="w-full md:w-1/2 flex flex-shrink-0 items-center justify-center bg-zinc-950 border-b md:border-b-0 md:border-r border-zinc-800">
                 <img
                   src={selectedProduct.image}
+                  crossOrigin="anonymous"
                   alt={selectedProduct.name}
                   className="w-full max-h-[40vh] md:max-h-[90vh] object-contain p-4"
                 />

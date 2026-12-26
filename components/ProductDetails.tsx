@@ -7,10 +7,10 @@ import {
   MessageCircle,
   Sparkles,
 } from "lucide-react";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { useCart } from "../context/CartContext";
+import { usePhone, useSite } from "../services/site";
 import { Product } from "../types";
-import { loadProducts } from "../utils/dataLoader";
 import { ImageWithLoader } from "./ui/ImageWithLoader";
 
 interface ProductDetailsProps {
@@ -29,7 +29,8 @@ const ProductDetails: React.FC<ProductDetailsProps> = ({
   onOpenChat,
 }) => {
   const { addToCart } = useCart();
-  const [relatedProducts, setRelatedProducts] = useState<Product[]>([]);
+  const { whatsapp } = usePhone();
+  const products = useSite()?.products;
   const [selectedImage, setSelectedImage] = useState(product.image);
 
   useEffect(() => {
@@ -68,12 +69,10 @@ const ProductDetails: React.FC<ProductDetailsProps> = ({
   // Combine main image with gallery images
   const allImages = [product.image, ...(product.images || [])];
 
-  useEffect(() => {
-    const fetchRelated = async () => {
-      const allProducts = await loadProducts();
-
+  const relatedProducts = useMemo(
+    () =>
       // Filter and score products
-      const scored = allProducts
+      (products ?? [])
         .filter((p) => p.id !== product.id) // Exclude current
         .map((p) => {
           let score = 0;
@@ -99,13 +98,9 @@ const ProductDetails: React.FC<ProductDetailsProps> = ({
         })
         .sort((a, b) => b.score - a.score) // Sort by score desc
         .slice(0, 3) // Take top 3
-        .map((item) => item.product);
-
-      setRelatedProducts(scored);
-    };
-
-    fetchRelated();
-  }, [product]);
+        .map((item) => item.product),
+    [product, products]
+  );
 
   const handleAddToCart = () => {
     addToCart(product);
@@ -330,7 +325,9 @@ const ProductDetails: React.FC<ProductDetailsProps> = ({
                 Consultar con IA
               </button>
               <a
-                href={`https://wa.me/5492213334444?text=Hola,%20me%20interesa%20saber%20m%C3%A1s%20sobre:%20${product.name}`}
+                href={whatsapp(
+                  `Hola, me interesa saber más sobre: ${product.name}`
+                )}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="w-full border border-zinc-800 bg-zinc-900/50 text-zinc-300 py-4 uppercase tracking-[0.2em] text-[10px] font-medium hover:bg-zinc-800 hover:text-white transition-colors flex items-center justify-center gap-2"
@@ -358,6 +355,7 @@ const ProductDetails: React.FC<ProductDetailsProps> = ({
                   <div className="aspect-square bg-zinc-900 border border-zinc-800 overflow-hidden mb-4 relative">
                     <img
                       src={related.image}
+                      crossOrigin="anonymous"
                       alt={related.name}
                       className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105 opacity-80 group-hover:opacity-100"
                     />

@@ -9,12 +9,14 @@ export const streamChat = async (
   history: ChatMessage[],
   currentMessage: string,
   onChunk: (text: string) => void,
-  onComplete: (fullText: string, groundingUrls?: string[]) => void
+  onComplete: (fullText: string, groundingUrls?: string[]) => void,
+  onOffline: () => void
 ) => {
   const say = (text: string) => {
     onChunk(text);
     onComplete(text);
   };
+  let fullText = "";
 
   try {
     const res = await fetch("/api/chat", {
@@ -36,7 +38,6 @@ export const streamChat = async (
     // Cada línea trae una parte del texto y, a veces, las páginas consultadas.
     const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
     const urls = new Set<string>();
-    let fullText = "";
     let rest = "";
     for (;;) {
       const { value, done } = await reader.read();
@@ -45,6 +46,7 @@ export const streamChat = async (
       rest = lines.pop() || "";
       for (const line of lines) {
         const part = JSON.parse(line);
+        if (part.offline) return onOffline();
         if (part.error) return say(SORRY);
         part.urls?.forEach((url: string) => urls.add(url));
         if (part.text) {
@@ -57,6 +59,8 @@ export const streamChat = async (
     onComplete(fullText, urls.size > 0 ? Array.from(urls) : undefined);
   } catch (error) {
     console.error("Assistant error:", error);
-    say(SORRY);
+    // Sin conexión o con el servidor caído. Si ya había empezado a contestar, se avisa que se cortó.
+    if (fullText) say(SORRY);
+    else onOffline();
   }
 };

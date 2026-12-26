@@ -7,7 +7,8 @@
     "category": "Multimedia",
     "description": "Sistema Android 12, 4GB RAM, CarPlay inalámbrico.",
     "features": ["Android 12", "Pantalla Vertical 10 pulgadas", "CarPlay Inalámbrico", "4GB RAM + 64GB ROM"],
-    "stock": 15
+    "stock": 15,
+    "featured": true
   },
   {
     "id": 2,
@@ -17,7 +18,8 @@
     "category": "Iluminación",
     "description": "Iluminación blanca pura 6000K, sin error de tablero.",
     "features": ["30.000 Lúmenes", "Chip CSP", "Canbus Integrado", "Tono 6000K"],
-    "stock": 8
+    "stock": 8,
+    "featured": true
   },
   {
     "id": 3,
@@ -27,7 +29,8 @@
     "category": "Seguridad",
     "description": "Protección integral con sensor de presencia y cierre.",
     "features": ["Sensor Volumétrico", "Bloqueo de motor", "2 Controles remotos", "Sirena bitonal"],
-    "stock": 22
+    "stock": 22,
+    "featured": true
   },
   {
     "id": 4,
@@ -37,7 +40,8 @@
     "category": "Audio",
     "description": "Bajos profundos en espacio reducido. Caja sellada.",
     "features": ["800W PMPO", "Bobina Doble", "Diseño Slim para espacios reducidos", "Caja alfombrada"],
-    "stock": 12
+    "stock": 12,
+    "featured": true
   },
   {
     "id": 5,

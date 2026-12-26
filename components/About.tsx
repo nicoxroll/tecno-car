@@ -10,7 +10,7 @@ import {
 } from "lucide-react";
 import React, { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { supabase } from "../services/supabase";
+import { parse, useSite } from "../services/site";
 import { ImageWithLoader } from "./ui/ImageWithLoader";
 
 interface Amenity {
@@ -18,24 +18,27 @@ interface Amenity {
   text: string;
 }
 
+const AMENITIES: Amenity[] = [
+  { icon: "Wind", text: "Sala de espera climatizada" },
+  { icon: "Coffee", text: "Servicio de café" },
+  { icon: "Wifi", text: "Wi-Fi gratuito" },
+  { icon: "Tv", text: "Televisión con cable" },
+  { icon: "CheckCircle", text: "Baño para clientes" },
+];
+
 const About: React.FC = () => {
-  const [aboutImage, setAboutImage] = useState<string>(
-    "https://images.pexels.com/photos/4488652/pexels-photo-4488652.jpeg?auto=compress&cs=tinysrgb&w=800"
-  );
-  const [aboutDescription1, setAboutDescription1] = useState<string>(
-    'Les presentamos <strong className="text-white font-medium">Merlano Tecnología Vehicular</strong>, un taller especializado en brindar soluciones integrales de vehículos de todo tipo, con un enfoque centrado en la calidad, la experiencia y la atención personalizada.'
-  );
-  const [aboutDescription2, setAboutDescription2] = useState<string>(
-    "Contamos con un espacio especialmente preparado para que la espera sea cómoda y agradable, donde cada detalle está pensado para su confort mientras cuidamos de su vehículo."
-  );
-  const [amenities, setAmenities] = useState<Amenity[]>([
-    { icon: "Wind", text: "Sala de espera climatizada" },
-    { icon: "Coffee", text: "Servicio de café" },
-    { icon: "Wifi", text: "Wi-Fi gratuito" },
-    { icon: "Tv", text: "Televisión con cable" },
-    { icon: "CheckCircle", text: "Baño para clientes" },
-  ]);
-  const [aboutGallery, setAboutGallery] = useState<string[]>([]);
+  const config = useSite()?.config ?? {};
+  const aboutImage =
+    config.about_image ||
+    "https://images.pexels.com/photos/4488652/pexels-photo-4488652.jpeg?auto=compress&cs=tinysrgb&w=800";
+  const aboutDescription1 =
+    config.about_description_1 ||
+    'Les presentamos <strong className="text-white font-medium">Merlano Tecnología Vehicular</strong>, un taller especializado en brindar soluciones integrales de vehículos de todo tipo, con un enfoque centrado en la calidad, la experiencia y la atención personalizada.';
+  const aboutDescription2 =
+    config.about_description_2 ||
+    "Contamos con un espacio especialmente preparado para que la espera sea cómoda y agradable, donde cada detalle está pensado para su confort mientras cuidamos de su vehículo.";
+  const amenities = parse(config.about_amenities, AMENITIES);
+  const aboutGallery = parse<string[]>(config.about_gallery, []);
   const [selectedImageIndex, setSelectedImageIndex] = useState<number | null>(
     null
   );
@@ -77,51 +80,6 @@ const About: React.FC = () => {
       document.body.style.overflow = "unset";
     };
   }, [selectedImageIndex]);
-
-  useEffect(() => {
-    const loadAboutData = async () => {
-      try {
-        const { data } = await supabase
-          .from("site_config")
-          .select("key, value");
-
-        if (data) {
-          const configMap = data.reduce((acc: any, curr: any) => {
-            acc[curr.key] = curr.value;
-            return acc;
-          }, {});
-
-          if (configMap.about_image) setAboutImage(configMap.about_image);
-          if (configMap.about_description_1)
-            setAboutDescription1(configMap.about_description_1);
-          if (configMap.about_description_2)
-            setAboutDescription2(configMap.about_description_2);
-
-          if (configMap.about_amenities) {
-            try {
-              const parsedAmenities = JSON.parse(configMap.about_amenities);
-              setAmenities(parsedAmenities);
-            } catch (e) {
-              console.warn("Error parsing amenities, using default");
-            }
-          }
-
-          if (configMap.about_gallery) {
-            try {
-              const parsedGallery = JSON.parse(configMap.about_gallery);
-              setAboutGallery(parsedGallery);
-            } catch (e) {
-              console.warn("Error parsing gallery");
-            }
-          }
-        }
-      } catch (error) {
-        console.warn("Error loading about data, using defaults");
-      }
-    };
-
-    loadAboutData();
-  }, []);
 
   const getIcon = (iconName: string) => {
     switch (iconName) {
@@ -224,11 +182,14 @@ const About: React.FC = () => {
       <div className="mt-16">
         <div className="container mx-auto px-4 sm:px-6 lg:px-8">
           <div className="relative aspect-video border border-zinc-800 bg-black overflow-hidden">
+            {/* Pesa 70 MB: se baja recién al darle play. */}
             <video
-              src="/presentacion.mkv"
+              src="/presentacion.mp4"
+              poster="/presentacion.webp"
               controls
+              playsInline
+              preload="none"
               className="w-full h-full object-cover"
-              poster="/placeholder.jpg"
             >
               Tu navegador no soporta el elemento de video.
             </video>
