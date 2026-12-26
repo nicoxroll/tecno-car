@@ -15,6 +15,6 @@ View your app in AI Studio: https://ai.studio/apps/drive/1CZJJpjXmklBl3RcGdxi6ws
 
 1. Install dependencies:
    `npm install`
-2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
+2. Set the keys in [.env.local](.env.local): `NVIDIA_API_KEY` answers the chat; `GEMINI_API_KEY` is its backup
 3. Run the app:
    `npm run dev`

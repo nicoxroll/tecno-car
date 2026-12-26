@@ -1,5 +1,6 @@
 // El asistente de Merlano. Contesta de a poco: una línea de JSON por cada parte de la respuesta.
 import { fail, gemini, refuse, text } from "./_gemini.js";
+import { nvidia } from "./_nvidia.js";
 
 const WHO = `
 You are the AI Assistant for "Merlano Tecnología Vehicular", a premier automotive technology shop located in Berisso, Argentina (Calle 7 #4143 e 163 y 164).
@@ -20,6 +21,11 @@ Your goal is to answer customer questions, recommend products based on their car
 If asked about opening hours, say Monday to Friday 09:00 - 18:00.
 For complex technical questions about car compatibility or wiring, think deeply before answering.
 Always reply in Spanish as the primary audience is in Argentina.
+`;
+
+/** Gemini busca en Google; los modelos de NVIDIA, no. */
+const OFFLINE = `
+You can't look anything up on the web. If you are not sure about a compatibility, a price or a wiring detail, say so and suggest checking it with the shop.
 `;
 
 const rows = (query) =>
@@ -45,14 +51,41 @@ ${products.map((p) => `- ${p.name}: $${p.price} (${p.category}) - ${p.descriptio
 `;
 }
 
-async function* lines(answer) {
-  try {
-    for await (const part of answer) {
-      const urls = part.candidates?.[0]?.groundingMetadata?.groundingChunks?.map((c) => c.web?.uri).filter(Boolean);
-      yield JSON.stringify({ text: part.text, urls }) + "\n";
+/** Las partes de la respuesta: de NVIDIA, si está su clave; si no está o no arranca, de Gemini. */
+async function* answer(system, turns) {
+  if (nvidia) {
+    let said = false;
+    try {
+      for await (const part of nvidia(system + OFFLINE, turns)) {
+        said = true;
+        yield { text: part };
+      }
+      return;
+    } catch (e) {
+      if (said || !gemini) throw e;
+      console.error("Chat, sigue Gemini:", String(e?.message).slice(0, 300));
     }
+  }
+  const parts = await gemini.models.generateContentStream({
+    model: "gemini-3-pro-preview",
+    contents: turns.map((t) => ({ role: t.role, parts: [{ text: t.text }] })),
+    config: {
+      systemInstruction: system,
+      thinkingConfig: { thinkingBudget: 32768 },
+      tools: [{ googleSearch: {} }],
+    },
+  });
+  for await (const part of parts) {
+    const urls = part.candidates?.[0]?.groundingMetadata?.groundingChunks?.map((c) => c.web?.uri).filter(Boolean);
+    yield { text: part.text, urls };
+  }
+}
+
+async function* lines(first, parts) {
+  try {
+    for (let part = first; !part.done; part = await parts.next()) yield JSON.stringify(part.value) + "\n";
   } catch (e) {
-    console.error("Gemini, a mitad de la respuesta:", e?.status, String(e?.message).slice(0, 300));
+    console.error("Chat, a mitad de la respuesta:", e?.status, String(e?.message).slice(0, 300));
     yield JSON.stringify({ error: true }) + "\n";
   }
 }
@@ -60,7 +93,7 @@ async function* lines(answer) {
 export async function POST(request) {
   const no = refuse(request, "chat", 30);
   if (no) return no;
-  if (!gemini) {
+  if (!nvidia && !gemini) {
     return fail(503, "En este momento el asistente no se encuentra disponible, enviar mensaje a 2213334444");
   }
 
@@ -74,20 +107,14 @@ export async function POST(request) {
   while (history[0]?.role === "model") history.shift();
 
   try {
-    const answer = await gemini.models.generateContentStream({
-      model: "gemini-3-pro-preview",
-      contents: [...history, { role: "user", text: message }].map((t) => ({ role: t.role, parts: [{ text: t.text }] })),
-      config: {
-        systemInstruction: WHO + (await business(request.url)),
-        thinkingConfig: { thinkingBudget: 32768 },
-        tools: [{ googleSearch: {} }],
-      },
-    });
-    return new Response(ReadableStream.from(lines(answer)).pipeThrough(new TextEncoderStream()), {
+    const parts = answer(WHO + (await business(request.url)), [...history, { role: "user", text: message }]);
+    // Con la primera parte ya se sabe que alguien contesta: hasta acá, si falla, se avisa con un error.
+    const first = await parts.next();
+    return new Response(ReadableStream.from(lines(first, parts)).pipeThrough(new TextEncoderStream()), {
       headers: { "Content-Type": "application/x-ndjson; charset=utf-8", "Cache-Control": "no-store" },
     });
   } catch (e) {
-    console.error("Gemini, chat:", e?.status, String(e?.message).slice(0, 300));
+    console.error("Chat:", e?.status, String(e?.message).slice(0, 300));
     return fail(502, "Lo siento, tuve un problema al procesar tu consulta. Por favor intenta de nuevo.");
   }
 }
