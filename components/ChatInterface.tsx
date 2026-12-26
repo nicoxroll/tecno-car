@@ -245,7 +245,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
                   Asistente Merlano
                 </h3>
                 <p className="text-[9px] text-zinc-500 uppercase tracking-widest mt-0.5">
-                  Gemini 3 Pro Intelligence
+                  Inteligencia artificial
                 </p>
               </div>
             </div>
